@@ -1,0 +1,20 @@
+/* Barvy webu. Stačí změnit hodnoty tady. */
+:root {
+  --barva: #0b6a7c;
+  --text: #1d3338;
+  --tlumeny-text: #5c7277;
+  --pozadi: #f2f7f8;
+  --plocha: #fff;
+  --linka: #d5e0e2;
+}
+
+body { margin: 0; font: 17px/1.6 system-ui, sans-serif; color: var(--text); background: var(--pozadi); }
+header, footer { padding: 16px 24px; background: var(--barva); color: #fff; }
+header a { color: #fff; font-weight: 700; text-decoration: none; }
+main { max-width: 960px; margin: 0 auto; padding: 24px; }
+a { color: var(--barva); }
+
+.karty { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.karta { padding: 8px 20px; background: var(--plocha); border: 1px solid var(--linka); border-radius: 8px; color: var(--text); text-decoration: none; }
+.karta h2 { margin: 8px 0 0; font-size: 1.2rem; }
+.karta p { margin: 0 0 8px; color: var(--tlumeny-text); }

@@ -1,0 +1,80 @@
+# Nastavení webu. Text za znakem # je poznámka, krizky ho přeskočí.
+# Na mezerách na začátku řádku záleží: určují, co pod co patří.
+# Úplný popis: https://github.com/msgre/krizky
+
+# Odkud se berou data
+sources:
+  output: ./sources
+  database: data.db
+  tables:
+    studanky:
+      main: true
+      transform: ./transforms/tabulka.py
+      # Data jsou teď ze souboru data/studanky.csv. Když ho upravíte, převeďte ho znovu:
+      #      uv run python transforms/tabulka.py data/studanky.csv sources/data.db studanky
+      #
+      # Vlastní tabulku z Googlu připojíte takto:
+      # 1. Na https://sheets.google.com založte tabulku a přes Soubor → Importovat
+      #    do ní nahrajte data/studanky.csv. Pak ji přepište podle sebe.
+      # 2. Tlačítkem Sdílet nastavte „Každý, kdo má odkaz“ a roli „Čtenář“.
+      #    Nepište do ní nic soukromého, přečte ji každý, kdo odkaz zná.
+      # 3. Adresa tabulky v prohlížeči vypadá takhle:
+      #      https://docs.google.com/spreadsheets/d/1AbCdEfGh/edit?gid=0#gid=0
+      #    Mezi /d/ a /edit je id, číslo na konci je gid. Doplňte je do dvou řádků níže
+      #    a na jejich začátku smažte znak # i mezeru za ním:
+      # id: "1AbCdEfGh"
+      # gid: "0"
+      # 4. Stáhněte data a sestavte web:
+      #      uv run krizky fetch sources --transform
+      #      uv run krizky build site
+
+# Jak má web vypadat
+site:
+  title: Studánky v okolí
+  description: Kde se v okolí napít ze studánky.
+  language: cs
+  base_url: https://studanky.example.com    # skutečná adresa webu, až ho zveřejníte
+  templates: ./templates
+  assets: ./assets
+  output: ./web
+  order_by: rowid    # pořadí jako v tabulce; může tu být i sloupec, třeba nazev
+
+  pages:
+    # úvodní stránka se všemi studánkami
+    uvod:
+      path: /index.html
+      template: seznam.html
+
+    # jedna stránka pro každý typ: studánky, prameny, studny
+    typ:
+      category: typ
+      path: "/typ-{{ category.slug }}.html"
+      title: "{{ category.value | capitalize }}"
+      template: seznam.html
+
+    # jedna stránka pro každou studánku
+    detail:
+      detail: true
+      path: "/{{ record.slug }}.html"
+      title: "{{ record.nazev }}"
+      description: "{{ record.popis }}"
+      template: detail.html
+
+# Volitelné doplňky. Povolíte je v souboru pyproject.toml, nastavení a úpravy šablon
+# popisuje dokumentace každého z nich.
+#
+# Mapa: https://github.com/msgre/krizky-map
+# Do části site: přijde například
+#   map:
+#     tile: {provider: osm}
+#
+# Filtry a hledání: https://github.com/msgre/krizky-filters
+# Nastavují se klíčem filters: u stránky, například u stránky uvod.
+#
+# Tlačítka pro sdílení: https://github.com/msgre/krizky-share
+# Do části site: přijde například
+#   share:
+#     networks: [facebook, whatsapp]
+#
+# Fotky: https://github.com/msgre/krizky-photos
+# Nastavují se klíčem photos: v části sources: a potřebují účet Google a Cloudflare.

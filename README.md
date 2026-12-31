@@ -8,8 +8,10 @@ Data se stahují z veřejně sdílených Google dokumentů, transformují bash s
 
 ### Systémové závislosti
 
+Pro základní web nejsou potřeba, stačí uv.
+
 - **[pandoc](https://pandoc.org/)** — konverze Google Docs (DOCX → Markdown) v transform skriptech
-- **[cjpeg](https://www.ijg.org/)** — optimalizace JPEG fotek
+- **[cjpeg](https://www.ijg.org/)** — optimalizace JPEG fotek (plugin krizky-photos)
 
 ```bash
 # macOS
@@ -33,11 +35,16 @@ uv run pytest
 ## Nový projekt
 
 ```bash
-uv run krizky init            # inicializuje projekt v aktuálním adresáři
-uv run krizky init ./muj-web  # nebo v konkrétním adresáři
+uvx --from git+https://github.com/msgre/krizky krizky init muj-web
+cd muj-web
+uv run krizky validate
+uv run krizky build site
+uv run python -m http.server 8000 --directory web   # http://localhost:8000
 ```
 
-Vytvoří `config.yaml`, `.env.example` a adresáře `templates/`, `assets/`, `transforms/`.
+`krizky init [DIR]` vytvoří malý hotový web o studánkách: konfiguraci, šablony, CSS, ukázková data v CSV i databázi z nich. Sestaví se hned, bez Google účtu, `.env`, pluginů, pandocu a cjpegu. V `config.yaml` je návod, jak připojit vlastní Google tabulku, a odkazy na volitelné pluginy.
+
+Existující soubory `init` nikdy nepřepíše. Když ve složce některý ze souborů ukázky už je, skončí chybou a nic nevytvoří. Výjimkou jsou `pyproject.toml`, `.gitignore` a `.env.example`: ty nechá beze změny a zbytek projektu vytvoří. Bez `DIR` pracuje v aktuálním adresáři.
 
 ## Konfigurace
 
@@ -185,7 +192,7 @@ krizky [--config <path>] <příkaz>
 | Příkaz | Popis |
 |---|---|
 | `krizky validate` | Ověří konfigurační soubor |
-| `krizky init [DIR]` | Vytvoří kostru nového projektu |
+| `krizky init [DIR]` | Vytvoří malý hotový web s ukázkovými daty, existující soubory nepřepíše |
 | `krizky fetch sources [--transform]` | Stáhne tabulky a dokumenty; s `--transform` spustí i transform skripty |
 | `krizky fetch photos` | Stáhne metadata fotek z Google Drive a Cloudflare |
 | `krizky build site [--dry-run] [-v]` | HTML stránky z existující databáze, vždy celý web; `--dry-run` web sestaví jen zkušebně a do `site.output` nic nezapíše; `-v` vypíše ladicí informace a u chyby i celý traceback |

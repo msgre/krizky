@@ -1,0 +1,20 @@
+# Seznam programů, které web potřebuje. Nainstaluje je uv při prvním `uv run`.
+[project]
+name = "studanky"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "krizky",
+    # Volitelné doplňky. Smažte # na začátku řádku tady i níže v [tool.uv.sources].
+    # "krizky-map",
+    # "krizky-filters",
+    # "krizky-photos",
+    # "krizky-share",
+]
+
+[tool.uv.sources]
+krizky = { git = "https://github.com/msgre/krizky" }
+# krizky-map = { git = "https://github.com/msgre/krizky-map" }
+# krizky-filters = { git = "https://github.com/msgre/krizky-filters" }
+# krizky-photos = { git = "https://github.com/msgre/krizky-photos" }
+# krizky-share = { git = "https://github.com/msgre/krizky-share" }
