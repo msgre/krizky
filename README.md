@@ -54,7 +54,9 @@ account_key: $GDRIVE_ACCOUNT_KEY
 account_id: $CF_ACCOUNT_ID
 ```
 
-Hodnoty se načítají ze souboru `.env` nebo z prostředí (vhodné pro CI/CD).
+Hodnoty se načítají ze souboru `.env` nebo z prostředí (vhodné pro CI/CD). Chybějící proměnná vadí jen příkazu, který hodnotu potřebuje: `krizky build site` se obejde bez klíčů ke Google Drive i k úložišti. Které proměnné chybí, vypíše `krizky validate`.
+
+Hodnota, která má opravdu začínat dolarem, se píše se dvěma: `$$100 za noc` znamená `$100 za noc`.
 
 ```bash
 cp .env.example .env
@@ -74,7 +76,7 @@ sources:
             gid: "0"                                               # ID listu (gid= v URL)
             skip_rows: 3                                           # přeskočit N úvodních řádků (volitelné)
             main: true                                             # právě jedna tabulka musí být hlavní
-            transform: ./transforms/data.sh                        # povinné
+            transform: ./transforms/data.sh                        # převod CSV do databáze
 
     docs:
         uvod:
@@ -82,6 +84,8 @@ sources:
             transform: ./transforms/uvod.sh   # povinné
             output: uvod.md                   # povinné
 ```
+
+Tabulka bez `id` se při stahování přeskočí. Hodí se pro data, která už v databázi jsou.
 
 Podrobný popis zdrojů, transform skriptů a sqlite-utils vzorů: **[docs/sources.md](docs/sources.md)**
 

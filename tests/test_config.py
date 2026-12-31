@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from krizky.config import ConfigError, load_config, validate_config
+from krizky.config import ConfigError, load_config, missing_env_vars, validate_config
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -98,22 +98,53 @@ def test_env_substitution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_env_substitution_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A missing env variable referenced as '$VAR' raises ConfigError."""
-    # Ensure the variable is definitely not set
+    """A missing variable fails only when the value is read, and the error names it."""
     monkeypatch.delenv("DEFINITELY_MISSING_VAR_XYZ", raising=False)
     p = write_yaml(
         tmp_path,
         """\
         sources:
-            tables:
-                data:
-                    main: true
-        site:
-            secret: $DEFINITELY_MISSING_VAR_XYZ
+            photos:
+                base_url: https://photos.example.com
+                destination:
+                    bucket: my-bucket
+                    secret: $DEFINITELY_MISSING_VAR_XYZ
         """,
     )
+    config = load_config(str(p))
+
+    photos = config["sources"]["photos"]
+    destination = photos["destination"]
+    assert photos["base_url"] == "https://photos.example.com"
+    assert destination["bucket"] == "my-bucket"
+    assert "secret" in destination
+    assert list(destination) == ["bucket", "secret"]
+    assert destination.get("other", 1) == 1
+    assert missing_env_vars(config) == ["DEFINITELY_MISSING_VAR_XYZ"]
+    for read in (
+        lambda: destination["secret"],
+        lambda: destination.get("secret"),
+        lambda: destination.values(),
+        lambda: destination.items(),
+        lambda: dict(destination),
+        lambda: {**destination},
+    ):
+        with pytest.raises(ConfigError, match="'DEFINITELY_MISSING_VAR_XYZ' is not set"):
+            read()
+
+
+def test_env_substitution_missing_in_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lists are not lazy, a missing variable there fails on load."""
+    monkeypatch.delenv("DEFINITELY_MISSING_VAR_XYZ", raising=False)
+    p = write_yaml(tmp_path, "site:\n    hosts: [$DEFINITELY_MISSING_VAR_XYZ]\n")
     with pytest.raises(ConfigError, match="DEFINITELY_MISSING_VAR_XYZ"):
         load_config(str(p))
+
+
+def test_double_dollar_is_a_literal_dollar(tmp_path: Path) -> None:
+    p = write_yaml(tmp_path, "site:\n    a: $$100 za noc\n    b: [$$5]\n    c: cena 5$$\n")
+    site = load_config(str(p))["site"]
+    assert site == {"a": "$100 za noc", "b": ["$5"], "c": "cena 5$$"}
 
 
 # ---------------------------------------------------------------------------
@@ -252,17 +283,17 @@ def test_validate_docs_missing_transform(tmp_path: Path) -> None:
         validate_config(config)
 
 
-def test_validate_tables_missing_transform() -> None:
-    """validate_config raises ConfigError when a table lacks 'transform'."""
+def test_validate_table_without_id_and_transform() -> None:
+    """A table that is already in the database needs neither 'id' nor 'transform'."""
+    validate_config({"sources": {"tables": {"data": {"main": True}}}, "site": {"title": "Test"}})
+
+
+def test_validate_table_with_id_needs_gid() -> None:
     config = {
-        "sources": {
-            "tables": {
-                "data": {"main": True},  # 'transform' is intentionally missing
-            },
-        },
-        "site": {"title": "Test Site"},
+        "sources": {"tables": {"data": {"main": True, "id": "abc"}}},
+        "site": {"title": "Test"},
     }
-    with pytest.raises(ConfigError, match="transform"):
+    with pytest.raises(ConfigError, match=r"'data'.*'gid'"):
         validate_config(config)
 
 

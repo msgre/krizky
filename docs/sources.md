@@ -6,7 +6,7 @@ Krizky stahuje data ze tří typů zdrojů — tabulek, dokumentů a fotek. Vše
 
 | Typ | Klíč v config | Google služba | Povinné atributy |
 |---|---|---|---|
-| Tabulky | `sources.tables` | Google Sheets | `id`, `gid`, `transform` |
+| Tabulky | `sources.tables` | Google Sheets | `id` a `gid`, pokud se tabulka stahuje |
 | Dokumenty | `sources.docs` | Google Docs | `id`, `transform`, `output` |
 | Fotografie | `sources.photos` | Google Drive | `folder_id` + viz níže |
 
@@ -61,14 +61,16 @@ sources:
             gid: "1158998617"
             skip_rows: 4
             main: true
-            transform: ./transforms/data.sh   # povinné
+            transform: ./transforms/data.sh
         typy:
             id: "11DFObgY-MwwQI-RP8R4YLG_q69KBuWlKD1FIULovkuI"
             gid: "280152183"
-            transform: ./transforms/typy.sh   # povinné
+            transform: ./transforms/typy.sh
 ```
 
-`transform` je pro tabulky povinný. Minimální skript musí alespoň naimportovat CSV do SQLite — generátor webu čte data z databáze, ne přímo ze stažených souborů.
+Generátor webu čte data z databáze, ne přímo ze stažených souborů. Stažená tabulka proto potřebuje `transform`, který CSV alespoň naimportuje do SQLite.
+
+`id` ani `transform` nejsou povinné. Tabulku bez `id` příkaz `fetch sources` přeskočí a v databázi ji nechá beze změny, můžete si ji tam vytvořit vlastním způsobem.
 
 ### `skip_rows`
 
@@ -144,7 +146,13 @@ krizky fetch sources            # jen stažení (CSV, DOCX)
 krizky fetch sources --transform  # stažení + transformace
 ```
 
-Toto rozdělení je záměrné — transform skripty lze pouštět opakovaně nad již staženými zdrojovými soubory bez nutnosti znovu stahovat z Google.
+### Opakované spuštění a chyby
+
+Skripty nepracují přímo s databází webu, ale s její kopií `<database>.new` ve stejném adresáři. Tabulky, které se mají převést znovu, v ní na začátku nejsou, takže se data nahradí a nepřidávají se ke starým. Ostatní tabulky zůstanou. Pokud skript vytváří i další tabulky, které v konfiguraci nejsou, musí si je před naplněním smazat sám.
+
+Kopie nahradí původní databázi, až když projdou všechny skripty. Když některý skončí nenulovým kódem nebo svou tabulku nevytvoří, příkaz skončí chybou a databáze zůstane, jak byla.
+
+Bash ale skript po chybě uprostřed sám nezastaví a vrátí výsledek posledního příkazu. Začínejte proto každý skript řádkem `set -euo pipefail`.
 
 ### Proč transform?
 
@@ -160,7 +168,7 @@ Každý bash skript dostane 5 pozičních parametrů:
 
 ```bash
 SOURCE_PATH=$1    # cesta ke zdrojovému souboru (CSV nebo DOCX)
-SQLITE_PATH=$2    # cesta k SQLite databázi
+SQLITE_PATH=$2    # cesta k pracovní kopii SQLite databáze
 TABLE_NAME=$3     # název tabulky v DB
 OUTPUT_PATH=$4    # výstupní cesta (pro docs: plná cesta k výstupnímu souboru)
 SKIP_ROWS=$5      # hodnota skip_rows z konfigurace (pro docs: vždy 0)
@@ -170,6 +178,7 @@ Standardní hlavička každého transform skriptu:
 
 ```bash
 #!/bin/bash
+set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 

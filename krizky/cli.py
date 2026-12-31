@@ -8,7 +8,7 @@ from types import TracebackType
 
 import click
 
-from krizky.config import ConfigError, load_config, validate_config
+from krizky.config import ConfigError, load_config, missing_env_vars, validate_config
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -39,7 +39,8 @@ sources:
             skip_rows: 3
             # Exactly one table must be marked as the main dataset.
             main: true
-            # Optional bash script that transforms the raw CSV into the DB.
+            # Bash script that transforms the raw CSV into the DB. Leave out both id and
+            # transform for a table that is already in the database.
             transform: ./transforms/data.sh
 
         snippets:
@@ -188,7 +189,21 @@ def _format_error_line(exc: BaseException, plugin: str | None) -> str:
     return f"ERROR: {prefix}{type(exc).__name__}: {exc}"
 
 
-@click.group()
+class _KrizkyGroup(click.Group):
+    """Root group that reports ConfigError from any command, plugin ones included.
+
+    A missing environment variable is found only when a command reads the value.
+    """
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except ConfigError as exc:
+            click.echo(click.style(f"ERROR: {exc.message}", fg="red"))
+            raise SystemExit(1) from None
+
+
+@click.group(cls=_KrizkyGroup)
 @click.option(
     "--config",
     default="config.yaml",
@@ -222,6 +237,14 @@ def validate(ctx: click.Context) -> None:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None
 
+    if missing := missing_env_vars(config):
+        click.echo(
+            click.style(
+                f"WARNING: Environment variables not set: {', '.join(missing)}. "
+                "Commands that need them will fail.",
+                fg="yellow",
+            )
+        )
     click.echo(click.style("OK: Configuration is valid.", fg="green"))
 
 
@@ -374,6 +397,8 @@ def build_site(ctx: click.Context, force: bool, dry_run: bool, verbose: bool) ->
         click.echo("Building site...")
         _build_site(config, config_dir=Path(config_path).parent)
         click.echo(click.style("OK: Site built successfully.", fg="green"))
+    except ConfigError:
+        raise
     except SiteError as exc:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None
