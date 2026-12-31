@@ -17,35 +17,38 @@ Web je hlavní měřítko toho, co se ve frameworku ladí. Rozhodnutí, co do fr
 
 ## Teď
 
-**Krok 1: Úklid stavu.** Další akce: dostat šablony a CSS webu do gitu (viz níže).
+**Kroky 1 až 5 jsou z velké části hotové, ale jen v lokálních větvích.** V `main` na GitHubu z nich zatím nic není. Přehled větví je v logu [2026-12-31-01-novy-web-a-obecnost](work/2026-12-31-01-novy-web-a-obecnost.md).
+
+Další akce:
+
+1. Uživatel pushne větve core a pluginů a sloučí je do `main`. Pořadí je v logu.
+2. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, `scripts/verify`.
+3. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
+4. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
 
 ## Kroky
 
+Značky u bodů: `[x]` je v `main`, `[~]` je hotové v lokální větvi a čeká na push, `[ ]` chybí.
+
 | # | Krok | Hotovo, když | Stav |
 |---|---|---|---|
-| 1 | Úklid stavu | Web má všechno své v gitu, letní práce je commitnutá, `OVERVIEW.md` a tahle roadmapa sedí | TODO |
-| 2 | Web na core 0.2 | `valasske_nebe_ng` běží na aktuálním core a pluginech, má `scripts/verify` a `CLAUDE.md` a je připravený pro swarm | TODO |
-| 3 | Blockery z revize | Opravené chyby viditelné na webu a dokumentace veřejného API | TODO |
-| 4 | Nasazovací pipeline | Nový web se sám buildí v GitHub Actions a běží na zkušební adrese | TODO |
-| 5 | Web funkčně kompletní | Nový web umí všechno, co starý, a TODO pro web je hotové | TODO |
-| 6 | Spuštění | Na valasskenebe.cz běží nový web | TODO |
-| 7 | Framework pro další weby | Nový web jde založit přes `krizky init` podle návodu, bez kopírování z Valašského nebe | TODO |
+| 1 | Úklid stavu | Web má všechno své v gitu, letní práce je commitnutá, `OVERVIEW.md` a tahle roadmapa sedí | Web čeká na push. Zbývají podklady k designu, `temp/`, `tmp/` a guideline |
+| 2 | Web na core 0.2 | `valasske_nebe_ng` běží na aktuálním core a pluginech, má `scripts/verify` a `CLAUDE.md` a je připravený pro swarm | Čeká na push. Chybí `CLAUDE.md` a příprava pro swarm |
+| 3 | Blockery z revize | Opravené chyby viditelné na webu a dokumentace veřejného API | Chyby na webu čekají na push. Zbývá dokumentace a hranice |
+| 4 | Nasazovací pipeline | Nový web se sám buildí v GitHub Actions a běží na zkušební adrese | Workflow čeká na push, na GitHubu ještě neběželo |
+| 5 | Web funkčně kompletní | Nový web umí všechno, co starý, a TODO pro web je hotové | Z větší části čeká na push, o zbytku rozhodne uživatel |
+| 6 | Spuštění | Na valasskenebe.cz běží nový web | TODO, postup je připravený |
+| 7 | Framework pro další weby | Nový web jde založit přes `krizky init` podle návodu, bez kopírování z Valašského nebe | Rozpracováno |
 
 ### 1. Úklid stavu
 
-- [ ] **Šablony a CSS webu nejsou v žádném gitu.** `valasske_nebe_ng/templates` je symlink na `krizky/temp/templates` a `assets/css/style.css` na `krizky/tmp/style.css`. Oba adresáře core ignoruje (`.gitignore`). Přesunout je do `valasske_nebe_ng` a commitnout. Ve webu pak nezůstane žádný symlink do frameworku.
+- [~] Šablony a `style.css` jsou přímo ve webu, žádný symlink do frameworku nezůstal. Platí novější `style.css`.
+- [~] Letní práce ve `valasske_nebe_ng` je commitnutá po logických celcích.
 - [ ] **Zapsat hranici framework × web tam, kde ji čtou agenti, kteří kód píšou.** Dnes ji zná jen skill `review-consistency` (`checks/api-boundaries.md`), a to jen pro pluginy:
   - `docs/guidelines/`: nová sdílená guideline,
   - `CLAUDE.md` core a všech pluginů: odkaz na ni v sekci Pravidla projektu,
-  - `valasske_nebe_ng/CLAUDE.md` (vzniká v kroku 2): role webu a postup, když web potřebuje změnu frameworku,
+  - `valasske_nebe_ng/CLAUDE.md`: role webu a postup, když web potřebuje změnu frameworku,
   - skill `review-consistency`: kontrolu rozšířit i na core.
-- [ ] Commitnout letní práci ve `valasske_nebe_ng` (od 19. 7. necommitnutá) po logických celcích:
-  - `pyproject.toml` a `uv.lock` (necommitnuté vůbec),
-  - transformace: `typy` → `kategorie`, `umisteni_zkracene`, autoři fotek, automatické období z datace,
-  - config pluginů: filters, map, share a json,
-  - stažená data (`sources/`).
-- [ ] **Pozor, existují dvě verze `style.css`.** Web dnes přes symlink čte starší `tmp/style.css` (12. 8., 31 788 B). Novější `temp/style.css` (16. 8., 32 117 B) se liší jen blokem přidaným na konec: přizpůsobení krizky-map tokenům webu (`.k-cluster`, `.k-panel-thumb`). **Platná je pravděpodobně ta novější.** Před přesunem potvrdit s uživatelem.
-- Proč symlinky vznikly: uživatel si pamatuje jen potíže s vývojem ve více adresářích. Náhrada: práci na webu spouštět ve `valasske_nebe_ng`, nebo v session v core použít `/add-dir ../valasske_nebe_ng` (natrvalo přes `additionalDirectories` v `.claude/settings.json`).
 - [ ] **Design manuál a podklady k návrhu** přesunout do `valasske_nebe_ng/design/` a doplnit `design/README.md` s popisem, odkud manuál pochází a co který soubor je. Zdroje manuálu:
   - projekt v Claude Design: https://claude.ai/design/p/682f8b89-8b5e-4be0-a2ec-f7e049f2eaef?file=uploads%2Fmanual.html&via=share
   - konverzace: https://claude.ai/share/9334ef70-14a6-4682-bf9d-11c376e6dec2
@@ -58,7 +61,7 @@ Web je hlavní měřítko toho, co se ve frameworku ladí. Rozhodnutí, co do fr
   - `temp/fonts.css`,
   - návrhy: `tmp/filtrovani-mist-navrh.md`, `tmp/filtrovani.png`, `tmp/Redesign filtrovací dimenze.zip`, `tmp/kategorie-socha.html`, `tmp/socky.png`, `temp/ukazka_01.html` a `temp/ukazka_02.html`.
 - [ ] Zbytek `krizky/temp/` a `krizky/tmp/` roztřídit:
-  - patří webu: `temp/config.yaml` (starší kopie configu?), `temp/transforms/`, `tmp/focal_points.json`, `tmp/site.js` (shodný s webem),
+  - patří webu, který už má vlastní novější verze: `temp/config.yaml`, `temp/data.db`, `temp/templates/`, `temp/style.css`, `temp/transforms/`, `tmp/style.css`, `tmp/focal_points.json`, `tmp/site.js`,
   - archiv starého webu: `temp/predchozi_projekt/`, `temp/fotky/`,
   - zastaralé: `tmp/implement-review/`, `tmp/skills/` (staré verze skillů), `tmp/pyproject.toml`.
 
@@ -68,15 +71,16 @@ Web je hlavní měřítko toho, co se ve frameworku ladí. Rozhodnutí, co do fr
 
 ### 2. Web na core 0.2
 
-- [ ] `uv lock --upgrade` ve `valasske_nebe_ng` (dnes core `09af781`, tedy před 0.2, a pluginy ze srpna).
-- [ ] Opravit šablony a config podle změn v pluginech (například přejmenované klíče stránkování ve filters, `data-filter-js-only`).
-- [ ] `krizky build site` projde a výsledek ručně proklikat.
-- [ ] Příprava pro swarm: `scripts/verify` (fetch nebo lokální data → transformace → build), `CLAUDE.md`, `.claude/settings.json` a ruleset na `main`.
+- [~] Web běží na core 0.2.0 a aktuálních pluginech, šablony a config odpovídají změnám v pluginech.
+- [~] `scripts/verify`: testy, sestavení webu z commitnutých dat a kontrola odkazů.
+- [ ] `CLAUDE.md` webu. Návrh existuje, čeká na souhlas uživatele.
+- [ ] Příprava pro swarm: `.claude/settings.json` a ruleset na `main`.
 
 ### 3. Blockery z revize (`reports/2026-11-14-2156/`)
 
-- [ ] Swarm „web“: `og:site_name` dostává nevykreslený `site.title` (share) a klíč `optimalizator` vs. `optimizer` (core `init`, `docs/sources.md`, photos).
+- [~] Swarm „web“: `og:site_name` s vykresleným titulkem (share), `optimizer` místo `optimalizator` (web, core).
 - [ ] Swarm „docs“: `docs/plugins.md` (chybí `inject_*`, obrácené pořadí hooků, neexistující `JsonExportPlugin`), README core a filters (`paginate_by`).
+- [ ] `CLAUDE.md` core uvádí neexistující sloupec `record.row_number`. Opravu musí povolit uživatel.
 - [ ] Swarm „hranice“: dostat z frameworku data a vzhled Valašského nebe (stav 2026-11-15):
   - krizky-map: výchozí střed `[49.4, 17.95]` a zoom 9 (`plugin.py:206`, `map.js:110`). Barva markeru `#850000`, která je `--brand` webu (`plugin.py:175`, `map.js:267`, `map.css:105`, `:137`).
   - krizky-map `map.css`: používá tokeny webu (`--ink`, `--muted`, `--hairline`, `--surface`, `--surface-2`, `--radius`, `--s3`–`--s5`, `--mono`). Jako fallbacky má přesně barvy palety Valašského nebe.
@@ -93,31 +97,63 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 - fotky zpracuje a nahraje do R2,
 - HTML commitne do `docs/`.
 
-- [ ] **Rozhodnout:** orchestraci (stáhnout, poznat změny, zpracovat fotky, build) dělá jeden příkaz `krizky build` v core, nebo ji každý web skládá v YAML workflow sám. Viz PLAN.md › Logika kompletního buildu.
-- [ ] Workflow pro `valasske_nebe_ng` a zkušební nasazení mimo hlavní doménu.
+- [~] Workflow `web.yml` ve webu: čerstvá data, testy, sestavení a nahrání. Výchozí stav nic nenahrává. Postup je v `NASAZENI.md` webu.
+- [~] Zkušební sestavení pro jinou adresu, bez indexování (`scripts/build_zkusebni.py`).
+- [ ] První běh workflow na GitHubu.
+- [ ] **Rozhodnout:** orchestraci (stáhnout, poznat změny, zpracovat fotky, build) dělá jeden příkaz `krizky build` v core, nebo ji každý web skládá v YAML workflow sám. Web ji zatím skládá ve workflow. Viz PLAN.md, část o kompletním buildu.
 
 ### 5. Web funkčně kompletní
 
-- [ ] Porovnat se starým webem, co nový neumí (například data z OpenStreetMap, editor focal points, minifikace HTML).
-- [ ] Panel filtrů jen s JS: do přebité `templates/_filter_widget.html` přidat `data-filter-js-only`.
-- [ ] krizky-map: oddělit JS a statiku jako ve filters (bez JS mapa nefunguje).
+- [~] Obsah a adresy všech 644 míst odpovídají ostrému webu.
+- [~] Panel filtrů jen s JS (`data-filter-js-only`), mapa a ovládání mapy se bez JS nezobrazí.
+- [ ] Rozdíly proti ostrému webu, o kterých rozhodne uživatel: body z OpenStreetMap na mapě, vzdálenost a počet míst poblíž, pořadí kategorií, barvy shluků, nadpis období, zobrazení literatury.
+- [ ] Editor výřezů fotek. Je jen na starém webu, po jeho vypnutí bude potřeba náhrada.
 - [ ] Detail: klik na GPS zkopíruje souřadnice do schránky.
 - [ ] `sitemap.xml` a `robots.txt` (PLAN.md › Nedodělky).
 
 ### 6. Spuštění
 
-- [ ] Přejmenovat fotky na R2: starý web používá `448-3.avif`, nový `448-3_big.avif`.
+- [ ] Uživatel rozhodne, kde ostrý web poběží. Srovnání možností je v `NASAZENI.md` webu.
+- [ ] Doplnit na R2 chybějící varianty fotek `_big`. Soubory se kopírují, nepřejmenovávají, starý web používá jména bez `_big`. Do té doby je web nahrazuje sám.
+- [ ] Zkouška na skutečném telefonu a tabletu, v Safari a Firefoxu.
 - [ ] Přepnout doménu na nový web a starý workflow vypnout.
 
 ### 7. Framework pro další weby
 
-- [ ] `krizky init` vytvoří kostru, ze které jde rovnou buildit.
-- [ ] Návod „nový web od nuly“ včetně workflow pro nasazení.
+- [~] Revize obecnosti na cizích datech: [reports/2026-12-31-obecnost](reports/2026-12-31-obecnost/revize-obecnosti.md). Tiché chyby v core a adresy v adresářích u mapy a filtrů jsou opravené, zbytek je v zásobníku.
+- [~] `krizky init` vytvoří malý hotový web, který projde `validate` i `build site`. Test této cesty je v `tests/test_scaffold.py`.
+- [~] Průvodce pro neprogramátory (`docs/pruvodce/`): kapitola „Začínáme“.
+- [ ] Průvodce: další kapitoly (tabulky, stránky, mapa, fotky, filtry, potíže) a ukázka na Valašském nebi, včetně workflow pro nasazení.
+- [ ] Návrh pluginu s hotovými šablonami, kterému stačí data a konfigurace. Nejdřív jen návrh, rozhodne uživatel.
 - [ ] Zásobník níže a nová revize konzistence.
 
 ## Zásobník
 
-Nálezy recommended a nice-to-have z revize (`reports/2026-11-14-2156/summary.md`), návrhy v `proposals/` a guidelines k revizi. Bereme je, jen když blokují některý krok výše. Novou revizi pouštíme až po kroku 6.
+Bereme jen to, co blokuje některý krok výše. Novou revizi konzistence pouštíme až po kroku 6.
+
+### Z revize konzistence
+
+Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návrhy v `proposals/` a guidelines k revizi.
+
+### Z revize obecnosti: rozhodne uživatel
+
+Podrobnosti a doporučení jsou v [revizi](reports/2026-12-31-obecnost/revize-obecnosti.md), část D.
+
+- **R1. Více druhů záznamů na jednom webu.** Stránky dnes umí jen tabulka s `main: true`. Podle revize nejcennější krok k obecnosti.
+- **R2. Web v podadresáři**, například `uzivatel.github.io/repo/`.
+- **R3. Jiné zdroje než Google**, hlavně místní CSV a místní fotky. Hotová SQLite už funguje.
+- **R4. Automatické slugy.**
+- **R5. Mazání starých stránek z výstupu** (A9).
+- **R6. Trvalé ID záznamu a adresy** (C1, C2). Web zatím chrání jen kontrola, která při posunu čísel řádků zastaví sestavení.
+- **R7. Jazyk textů v pluginech.** S tím souvisí jazyk příkazů: `krizky init` mluví česky, ostatní anglicky.
+
+### Z revize obecnosti: ostatní nehotové body
+
+- Core: proměnné `page_url` a `list_url` v šabloně (B8). Čeká na ně i adresa filtrů na stránkách kategorií (A13).
+- Core: srozumitelná chyba, když chybí sloupec `_slug` (B6), kontrola práva ke spuštění skriptu ve `validate` (B11), `skip_rows` podle řádků CSV (B12), vypnutí převodu textu na JSON (A10).
+- krizky-filters: slugy více hodnot zapsané jako seznam (A14).
+- krizky-photos: vzor názvu souboru v konfiguraci (B4). Přeskočené soubory se už vypisují.
+- Všechny pluginy: volitelný seznam `plugins:` v konfiguraci, nainstalovaný plugin je dnes vždy zapnutý (C4).
 
 ## Pravidla
 
