@@ -1,8 +1,10 @@
 """New project for `krizky init`: a small working site with sample data."""
 
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 _STARTER = Path(__file__).parent / "starter"
@@ -29,6 +31,16 @@ class ExistingFilesError(ScaffoldError):
     def __init__(self, files: list[str]) -> None:
         super().__init__(f"Files already exist: {', '.join(files)}")
         self.files = files
+
+
+def needs_krizky(target: Path) -> bool:
+    """Return True if pyproject.toml in *target* does not install krizky."""
+    try:
+        text = (target / "pyproject.toml").read_text(encoding="utf-8")
+        project = tomllib.loads(text).get("project", {})
+    except (OSError, ValueError):
+        return True
+    return not any(re.match(r"krizky(?![\w.-])", dep) for dep in project.get("dependencies", []))
 
 
 def create_project(target: Path) -> list[str]:

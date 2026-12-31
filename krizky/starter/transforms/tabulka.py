@@ -7,6 +7,7 @@ Spouští ho `krizky fetch sources --transform`, jde spustit i ručně:
 """
 
 import csv
+import io
 import re
 import sys
 import unicodedata
@@ -36,17 +37,43 @@ def na_cislo(text):
     return int(cislo) if cislo.is_integer() else cislo
 
 
+def nacti_text(soubor):
+    """Vrátí obsah souboru, nebo None, když ho nejde spolehlivě přečíst.
+
+    Google ukládá CSV v UTF-8, český Excel ve Windows v kódování windows-1250. V tom má
+    význam skoro každý bajt, jiné kódování se proto pozná podle znaků, které do češtiny
+    nepatří.
+    """
+    data = Path(soubor).read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    try:
+        text = data.decode("cp1250")
+    except UnicodeDecodeError:
+        return None
+    ceske = "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ„“\u2013°\u00a0\t\r\n"
+    return text if all(z in ceske or (z.isascii() and z.isprintable()) for z in text) else None
+
+
 def nacti(soubor, preskoceno):
     """Vrátí záznamy a seznam chyb. Řádky bez názvu vynechá."""
-    with open(soubor, encoding="utf-8-sig", newline="") as f:
-        tabulka = csv.DictReader(f)
+    text = nacti_text(soubor)
+    if text is None:
+        return [], [f"soubor {soubor} nejde přečíst, uložte ho jako CSV UTF-8 oddělené čárkami"]
+    for oddelovac in ",;\t":  # středník používá český Excel
+        tabulka = csv.DictReader(io.StringIO(text, newline=""), delimiter=oddelovac)
         chybi = [s for s in POVINNE if s not in (tabulka.fieldnames or [])]
-        if chybi:
-            return [], [
-                f"v tabulce chybí sloupec {', '.join(chybi)}. "
-                "Je na prvním řádku a smí tabulku číst každý, kdo má odkaz?"
-            ]
-        radky = list(tabulka)
+        if not chybi:
+            break
+    else:
+        return [], [
+            f"v tabulce chybí sloupec {' nebo '.join(POVINNE)}. Názvy sloupců musí být na prvním "
+            "řádku. Tabulku z Googlu musí smět číst každý, kdo má odkaz. "
+            "Soubor uložte jako CSV UTF-8 oddělené čárkami."
+        ]
+    radky = list(tabulka)
 
     zaznamy, chyby = [], []
     for cislo_radku, radek in enumerate(radky, start=2 + preskoceno):
@@ -68,6 +95,8 @@ def nacti(soubor, preskoceno):
             if sloupec in zaznam:
                 zaznam[adresa] = do_adresy(zaznam[sloupec])
         zaznamy.append(zaznam)
+    if not zaznamy:
+        chyby.append("v tabulce není žádný řádek s názvem, dosavadní data zůstala beze změny")
     return zaznamy, chyby
 
 

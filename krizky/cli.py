@@ -11,7 +11,7 @@ from types import TracebackType
 import click
 
 from krizky.config import ConfigError, load_config, missing_env_vars, validate_config
-from krizky.scaffold import ExistingFilesError, ScaffoldError, create_project
+from krizky.scaffold import ExistingFilesError, ScaffoldError, create_project, needs_krizky
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -148,6 +148,8 @@ def init(directory: str) -> None:
         ("Sestavte web:", "uv run krizky build site"),
         ("Spusťte prohlížení:", "uv run python -m http.server 8000 --directory web"),
     ]
+    if needs_krizky(Path(directory)):
+        steps.insert(0, ("Přidejte krizky:", "uv add git+https://github.com/msgre/krizky"))
     if Path(directory).resolve() != Path.cwd():
         steps.insert(0, ("Vstupte do složky:", f"cd {shlex.quote(directory)}"))
     click.echo("\nCo dál? Příkazy vložte jeden po druhém:\n")

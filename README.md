@@ -44,7 +44,7 @@ uv run python -m http.server 8000 --directory web   # http://localhost:8000
 
 `krizky init [DIR]` vytvoří malý hotový web o studánkách: konfiguraci, šablony, CSS, ukázková data v CSV i databázi z nich. Sestaví se hned, bez Google účtu, `.env`, pluginů, pandocu a cjpegu. V `config.yaml` je návod, jak připojit vlastní Google tabulku, a odkazy na volitelné pluginy.
 
-Existující soubory `init` nikdy nepřepíše. Když ve složce některý ze souborů ukázky už je, skončí chybou a nic nevytvoří. Výjimkou jsou `pyproject.toml`, `.gitignore` a `.env.example`: ty nechá beze změny a zbytek projektu vytvoří. Bez `DIR` pracuje v aktuálním adresáři.
+Existující soubory `init` nikdy nepřepíše. Když ve složce některý ze souborů ukázky už je, skončí chybou a nic nevytvoří. Výjimkou jsou `pyproject.toml`, `.gitignore` a `.env.example`: ty nechá beze změny a zbytek projektu vytvoří. Když v existujícím `pyproject.toml` chybí krizky, vypíše i příkaz, kterým ho přidáte. Bez `DIR` pracuje v aktuálním adresáři.
 
 ## Konfigurace
 
