@@ -150,11 +150,15 @@ krizky fetch sources --transform  # stažení + transformace
 
 Skripty nepracují přímo s databází webu, ale s její kopií ve stejném adresáři. Tabulky, které se mají převést znovu, v ní na začátku nejsou, takže se data nahradí a nepřidávají se ke starým. Ostatní tabulky zůstanou.
 
+Pracovní kopie existuje i při prvním běhu, kdy databáze ještě není, jen je prázdná. Skript proto nemůže poznat první běh podle toho, že soubor chybí: `[ -f "$SQLITE_PATH" ] || zaloz_schema` schéma nikdy nezaloží. Použijte `CREATE TABLE IF NOT EXISTS`.
+
 Skripty běží v pořadí, v jakém jsou tabulky v konfiguraci. Skript proto vidí jen tabulky uvedené před ním a tabulky bez `id`, ne data dalších tabulek z minulého běhu. Pokud skript vytváří i další tabulky, které v konfiguraci nejsou, musí si je před naplněním smazat sám.
 
 Obsah kopie se zapíše do původní databáze najednou, až když projdou všechny skripty. Když některý skončí nenulovým kódem nebo svou tabulku nevytvoří, příkaz skončí chybou a databáze zůstane, jak byla. Skončí tak i u tabulky bez řádků, protože `sqlite-utils insert` z prázdného CSV tabulku nevytvoří.
 
-Databázi může mít při převodu otevřenou jiný program. Je-li zamčená, příkaz počká 30 sekund a pak skončí chybou.
+Databázi může mít při převodu otevřenou jiný program. Je-li zamčená, příkaz počká 30 sekund a pak skončí chybou. Chybou skončí i tehdy, když do ní jiný program během převodu zapsal. Jeho změny zůstanou a příkaz stačí spustit znovu.
+
+V jednom adresáři `output` může běžet jen jeden `krizky fetch sources`, druhý skončí hned chybou. Hlídá to zámek na souboru `.fetch.lock`. Po skončení příkazu, i násilném, ho uvolní operační systém, soubor tam ale zůstane a mazat ho není potřeba.
 
 Bash ale skript po chybě uprostřed sám nezastaví a vrátí výsledek posledního příkazu. Začínejte proto každý skript řádkem `set -euo pipefail`.
 

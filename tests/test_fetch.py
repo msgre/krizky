@@ -3,15 +3,19 @@
 import inspect
 import sqlite3
 import stat
+import subprocess
 import sys
 import textwrap
 import threading
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from click.testing import CliRunner
 
 import krizky.fetch
+from krizky.cli import cli
 from krizky.fetch import (
     FetchError,
     TransformError,
@@ -321,36 +325,149 @@ def test_locked_database_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert [p.name for p in (tmp_path / "sources").glob("data.db*")] == ["data.db"]
 
 
-def test_runs_at_the_same_time_do_not_mix(tmp_path: Path) -> None:
-    """Both scripts wait for each other, so their copies exist at the same time."""
-    meet = """\
-        #!/usr/bin/env bash
-        touch "$0.$$"
-        for _ in $(seq 100); do [ "$(ls "$0".* | wc -l)" -ge 2 ] && break; sleep 0.05; done
-        """
-    _make_script(tmp_path, textwrap.dedent(meet) + textwrap.dedent(_INSERT), "insert.sh")
-    errors = []
-    csv_path = tmp_path / "sources" / "tables" / "places" / "source" / "places.csv"
-    csv_path.parent.mkdir(parents=True)
-    csv_path.write_text("name\na\nb\n")
+@pytest.mark.parametrize("transform", [True, False])
+def test_second_run_at_the_same_time_is_an_error(tmp_path: Path, transform: bool) -> None:
+    _make_script(tmp_path, _INSERT, "insert.sh")
     config = {"sources": {"output": "sources", "database": "data.db", "tables": {"places": _TABLE}}}
+    errors = []
 
-    def run() -> None:
+    def second_run(_url: str) -> MagicMock:
         try:
+            fetch_sources(config, tmp_path, transform=transform)
+        except FetchError as exc:
+            errors.append(str(exc))
+        return _make_mock_response(b"name\na\n")
+
+    with patch("urllib.request.urlopen", side_effect=second_run):
+        fetch_sources(config, tmp_path, transform=True)
+    assert len(errors) == 1
+    assert "already running" in errors[0]
+    assert _rows(tmp_path, "places") == ["a"]
+
+
+def test_killed_run_leaves_no_lock_and_its_copy_is_removed(tmp_path: Path) -> None:
+    _make_script(tmp_path, "#!/usr/bin/env bash\nkill -9 $PPID\n", "kill.sh")
+    code = """
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from krizky.fetch import fetch_sources
+table = {"id": "x", "gid": "0", "transform": "kill.sh"}
+config = {"sources": {"output": "sources", "database": "data.db", "tables": {"places": table}}}
+with patch("krizky.fetch.fetch_sheet"):
+    fetch_sources(config, Path(sys.argv[1]), transform=True)
+"""
+    killed = subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=False)
+    assert killed.returncode == -9
+    sources = tmp_path / "sources"
+    assert len(list(sources.glob("data.db.*.new"))) == 1
+    (sources / "data.db.zaloha.new").write_text("mine")
+
+    _make_script(tmp_path, _INSERT, "insert.sh")
+    _fetch(tmp_path, {"places": _TABLE})
+    assert sorted(p.name for p in sources.glob("data.db*")) == ["data.db", "data.db.zaloha.new"]
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+def test_change_by_another_program_is_not_lost(tmp_path: Path, journal: str) -> None:
+    _make_script(tmp_path, _INSERT, "insert.sh")
+    _fetch(tmp_path, {"places": _TABLE})
+    other = sqlite3.connect(tmp_path / "sources" / "data.db")
+    other.execute(f"PRAGMA journal_mode = {journal}")
+    other.execute("CREATE TABLE own (name TEXT)")
+    other.commit()
+
+    def write(_url: str) -> MagicMock:
+        other.execute("INSERT INTO own VALUES ('mine')")
+        other.commit()
+        return _make_mock_response(b"name\nc\n")
+
+    config = {"sources": {"output": "sources", "database": "data.db", "tables": {"places": _TABLE}}}
+    try:
+        with (
+            patch("urllib.request.urlopen", side_effect=write),
+            pytest.raises(TransformError, match="Another program has changed"),
+        ):
             fetch_sources(config, tmp_path, transform=True)
-        except Exception as exc:
-            errors.append(exc)
-
-    with patch("krizky.fetch.fetch_sheet"):
-        threads = [threading.Thread(target=run) for _ in range(2)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-
-    assert errors == []
+    finally:
+        other.close()
+    assert _rows(tmp_path, "own") == ["mine"]
     assert _rows(tmp_path, "places") == ["a", "b"]
-    assert [p.name for p in (tmp_path / "sources").glob("data.db*")] == ["data.db"]
+    _fetch(tmp_path, {"places": _TABLE}, b"name\nc\n")
+    assert _rows(tmp_path, "places") == ["c"]
+    assert _rows(tmp_path, "own") == ["mine"]
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+def test_change_committed_while_waiting_for_the_lock(tmp_path: Path, journal: str) -> None:
+    """The other program is in the middle of its transaction when the data are ready."""
+    _make_script(tmp_path, _INSERT, "insert.sh")
+    _fetch(tmp_path, {"places": _TABLE})
+    other = sqlite3.connect(tmp_path / "sources" / "data.db", check_same_thread=False)
+    other.execute(f"PRAGMA journal_mode = {journal}")
+    other.execute("CREATE TABLE own (name TEXT)")
+    other.commit()
+    commit = threading.Timer(1, other.commit)
+    save = krizky.fetch._save_working_db
+
+    def save_while_other_writes(*args: object) -> None:
+        other.execute("INSERT INTO own VALUES ('mine')")
+        commit.start()
+        save(*args)
+
+    try:
+        with (
+            patch("krizky.fetch._save_working_db", side_effect=save_while_other_writes),
+            pytest.raises(TransformError, match="Another program has changed"),
+        ):
+            _fetch(tmp_path, {"places": _TABLE}, b"name\nc\n")
+        commit.join()
+    finally:
+        other.close()
+    assert _rows(tmp_path, "own") == ["mine"]
+    assert _rows(tmp_path, "places") == ["a", "b"]
+
+
+def test_database_created_by_another_program_is_kept(tmp_path: Path) -> None:
+    _make_script(tmp_path, _INSERT, "insert.sh")
+    db_path = tmp_path / "sources" / "data.db"
+
+    def create(_url: str) -> MagicMock:
+        with closing(sqlite3.connect(db_path)) as other:
+            other.execute("CREATE TABLE own (name TEXT)")
+        return _make_mock_response(b"name\nc\n")
+
+    config = {"sources": {"output": "sources", "database": "data.db", "tables": {"places": _TABLE}}}
+    with (
+        patch("urllib.request.urlopen", side_effect=create),
+        pytest.raises(TransformError, match="Another program has created"),
+    ):
+        fetch_sources(config, tmp_path, transform=True)
+    assert _rows(tmp_path, "own") == []
+
+
+@pytest.mark.parametrize("args", [["--transform"], []])
+def test_read_only_sources_are_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str]
+) -> None:
+    _make_script(tmp_path, _INSERT, "insert.sh")
+    (tmp_path / "config.yaml").write_text(
+        "sources:\n  output: sources\n  database: data.db\n  tables:\n"
+        "    places: {id: x, gid: 0, main: true, transform: insert.sh}\n"
+        "site: {title: Web}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    sources = tmp_path / "sources"
+    sources.mkdir()
+    sources.chmod(0o555)
+    try:
+        result = CliRunner().invoke(cli, ["fetch", "sources", *args])
+    finally:
+        sources.chmod(0o755)
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert f"ERROR: Cannot access {sources.resolve()}" in result.output
+    assert "Permission denied" in result.output
 
 
 def test_table_name_case_is_ignored(tmp_path: Path) -> None:

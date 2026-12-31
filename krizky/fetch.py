@@ -1,6 +1,7 @@
 """Fetching Google Sheets, Google Docs, and Google Drive photo metadata for krizky."""
 
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -8,7 +9,8 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import click
@@ -123,11 +125,76 @@ def run_transform(
         raise TransformError(f"Transform script '{script}' exited with code {result.returncode}")
 
 
-def _copy_db(source: Path, target: Path) -> None:
+@contextmanager
+def _fetch_lock(directory: Path) -> Iterator[None]:
+    """Let only one fetch work in *directory* at a time.
+
+    SQLite locks the file through the operating system, which releases the lock even
+    when the process is killed. The file itself stays; only the lock on it matters.
+
+    Raises:
+        FetchError: If another fetch is running or the lock cannot be created.
+    """
+    path = directory / ".fetch.lock"
+    path.touch()
+    with closing(sqlite3.connect(path, timeout=0, isolation_level=None)) as conn:
+        try:
+            conn.execute("BEGIN EXCLUSIVE")
+        except sqlite3.Error as exc:
+            if exc.sqlite_errorcode == sqlite3.SQLITE_BUSY:
+                raise FetchError(
+                    f"Another 'krizky fetch sources' is already running in {directory}. "
+                    "Wait until it finishes and try again."
+                ) from None
+            raise FetchError(f"Cannot lock {path}: {exc}") from exc
+        yield
+
+
+class _ChangeWatch:
+    """Recognises that another program has written to the database."""
+
+    def __init__(self, db_path: Path) -> None:
+        self._path = db_path
+        self._conn = sqlite3.connect(db_path, timeout=_LOCK_TIMEOUT)
+        self._conn.execute("SELECT count(*) FROM sqlite_master")  # recovers after a crash
+        # Closing any handle of the file drops the locks this process has on it,
+        # so this one stays open until close().
+        self._file = db_path.open("rb", buffering=0)
+        self._start = self._state()
+
+    def _state(self) -> tuple:
+        inode = os.stat(self._path).st_ino
+        self._file.seek(0)
+        header = self._file.read(28)
+        if header[18:19] == b"\x02":  # WAL: commits do not touch the header
+            return inode, self._conn.execute("PRAGMA data_version").fetchone()
+        # The header ends with a counter of commits. Reading it needs no lock.
+        return inode, header
+
+    def check(self) -> None:
+        """Raise TransformError if the database has changed since the start."""
+        if self._state() != self._start:
+            raise TransformError(
+                f"Another program has changed {self._path} in the meantime. "
+                "Its changes were kept and the new data were not saved, run the command again."
+            )
+
+    def close(self) -> None:
+        self._conn.close()
+        self._file.close()
+
+
+def _copy_db(source: Path, target: Path, check: Callable[[], None] | None = None) -> None:
     """Replace the content of the *target* database with the content of *source*.
 
     The backup API runs in one transaction, so a crash leaves *target* as it was and
     programs that have it open keep working, which replacing the file would break.
+
+    Args:
+        source: Database to copy.
+        target: Database to overwrite.
+        check: Called once *target* is locked and before anything is saved to it;
+            an exception from it cancels the copy.
 
     Raises:
         TransformError: If one of the databases stays locked for _LOCK_TIMEOUT seconds.
@@ -135,16 +202,24 @@ def _copy_db(source: Path, target: Path) -> None:
     """
     deadline = time.monotonic() + _LOCK_TIMEOUT
 
-    def give_up(status: int, _remaining: int, _total: int) -> None:
-        # Without this check Connection.backup() waits for a lock forever.
-        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > deadline:
-            raise TransformError(f"Cannot copy {source} to {target}: the database is locked")
+    checked = check is None
+
+    def on_step(status: int, _remaining: int, _total: int) -> None:
+        nonlocal checked
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            # Without this check Connection.backup() waits for a lock forever.
+            if time.monotonic() > deadline:
+                raise TransformError(f"Cannot copy {source} to {target}: the database is locked")
+        elif not checked:
+            check()
+            checked = True
 
     with (
         closing(sqlite3.connect(source, timeout=1)) as src,
         closing(sqlite3.connect(target, timeout=1)) as dst,
     ):
-        src.backup(dst, progress=give_up)
+        # One page per step: the check must come before the last step, which commits.
+        src.backup(dst, pages=1 if check else -1, progress=on_step)
 
 
 def _find_table(conn: sqlite3.Connection, name: str) -> tuple[str, str] | None:
@@ -163,15 +238,13 @@ def _prepare_working_db(db_path: Path, work_path: Path, tables: list[str]) -> No
     the data instead of adding to them. Other tables are kept.
 
     Args:
-        db_path: The current database; may not exist yet.
+        db_path: The current database.
         work_path: Empty file for the copy.
         tables: Names of tables that will be created again.
 
     Raises:
         TransformError: If the current database cannot be read.
     """
-    if not db_path.exists():
-        return
     try:
         _copy_db(db_path, work_path)
         with closing(sqlite3.connect(work_path)) as conn:
@@ -192,17 +265,32 @@ def _table_exists(db_path: Path, name: str) -> bool:
         return _find_table(conn, name) is not None
 
 
-def _save_working_db(work_path: Path, db_path: Path) -> None:
+def _save_working_db(work_path: Path, db_path: Path, watch: _ChangeWatch | None) -> None:
     """Write the finished copy back to the database.
 
+    Args:
+        work_path: The finished copy.
+        db_path: The database to overwrite.
+        watch: Watch of the database; None if the database did not exist at the start.
+
     Raises:
-        TransformError: If the database cannot be written; it is left as it was.
+        TransformError: If the database cannot be written or another program has
+            changed it; it is left as it was.
     """
-    is_new = not db_path.exists()
+    if watch is None:
+        try:
+            db_path.touch(exist_ok=False)
+        except FileExistsError:
+            raise TransformError(
+                f"Another program has created {db_path} in the meantime. "
+                "It was kept and the new data were not saved, run the command again."
+            ) from None
     try:
-        _copy_db(work_path, db_path)
+        if watch:
+            watch.check()
+        _copy_db(work_path, db_path, watch.check if watch else None)
     except (sqlite3.Error, TransformError) as exc:
-        if is_new:
+        if watch is None:
             db_path.unlink(missing_ok=True)
         if isinstance(exc, TransformError):
             raise
@@ -213,7 +301,8 @@ def fetch_sources(config: dict, config_dir: Path, transform: bool = False) -> No
     """Orchestrate fetching all tables and docs defined in *config*.
 
     Tables without an ``id`` are skipped. Transform scripts work on a copy of the
-    database, which is written back only after all of them succeed.
+    database, which is written back only after all of them succeed. Only one fetch
+    can run in the same ``sources.output`` at a time.
 
     Args:
         config: Parsed krizky configuration dict.
@@ -222,14 +311,25 @@ def fetch_sources(config: dict, config_dir: Path, transform: bool = False) -> No
         transform: When True, run transform scripts after each fetch.
 
     Raises:
-        FetchError: If any HTTP fetch fails.
+        FetchError: If any HTTP fetch fails, a file cannot be read or written, or
+            another fetch is running.
         TransformError: If any transform script fails or its output is missing.
             The original database is left untouched.
     """
-    if not transform:
-        _fetch_all(config, config_dir, None)
-        return
+    output_dir = (config_dir / config["sources"]["output"]).resolve()
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        with _fetch_lock(output_dir):
+            if transform:
+                _fetch_and_transform(config, config_dir)
+            else:
+                _fetch_all(config, config_dir, None)
+    except OSError as exc:
+        raise FetchError(f"Cannot access {exc.filename}: {exc.strerror}") from exc
 
+
+def _fetch_and_transform(config: dict, config_dir: Path) -> None:
+    """Run the fetch and transform scripts on a copy of the database, then save it."""
     sources = config["sources"]
     db_path = (config_dir / sources["output"]).resolve() / sources["database"]
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -238,20 +338,43 @@ def fetch_sources(config: dict, config_dir: Path, transform: bool = False) -> No
         for name, table in (sources.get("tables") or {}).items()
         if table.get("id") and table.get("transform")
     ]
-    # Unique name: two runs at the same time must not share the copy.
+    _remove_working_dbs(db_path)
+    # Unique name: a script left over from a killed run may still write to its copy.
     handle, work_name = tempfile.mkstemp(
         dir=db_path.parent, prefix=f"{db_path.name}.", suffix=".new"
     )
     os.close(handle)
     work_path = Path(work_name)
+    watch = None
     try:
-        _prepare_working_db(db_path, work_path, recreated)
+        if db_path.exists():
+            watch = _open_watch(db_path)
+            _prepare_working_db(db_path, work_path, recreated)
         _fetch_all(config, config_dir, work_path)
         if work_path.stat().st_size:
-            _save_working_db(work_path, db_path)
+            _save_working_db(work_path, db_path, watch)
     finally:
-        for suffix in ("", "-journal", "-wal", "-shm"):
-            work_path.with_name(work_path.name + suffix).unlink(missing_ok=True)
+        if watch:
+            watch.close()
+        _remove_working_dbs(db_path)
+
+
+def _open_watch(db_path: Path) -> _ChangeWatch:
+    try:
+        return _ChangeWatch(db_path)
+    except sqlite3.DatabaseError as exc:
+        raise TransformError(f"Cannot read existing database {db_path}: {exc}") from exc
+
+
+def _remove_working_dbs(db_path: Path) -> None:
+    """Remove copies of the database, a killed run leaves one behind. Needs the lock."""
+    # The middle part is the random name from mkstemp().
+    pattern = re.compile(
+        rf"{re.escape(db_path.name)}\.[a-z0-9_]{{8}}\.new(-journal|-wal|-shm)?", re.ASCII
+    )
+    for path in db_path.parent.iterdir():
+        if pattern.fullmatch(path.name):
+            path.unlink(missing_ok=True)
 
 
 def _fetch_all(config: dict, config_dir: Path, db_path: Path | None) -> None:
