@@ -130,6 +130,10 @@ Voláno po zápisu každé logické stránky. Všechny implementace jsou zavolá
 - **category**: fired 1× per kategorie; `html_path` = rendered path (např. `/priroda.html`), `records` = filtrované záznamy kategorie
 - **detail**: fired 1× per záznam; `html_path` = rendered path (např. `/kamen-u-lesa.html`), `records` = `[record]`
 
+`html_path` je vždy cesta souboru. U stránky s cestou `/katalog/` dostane plugin `/katalog/index.html`.
+
+Zapisujte jen do `output_dir`. Při `krizky build site --dry-run` je to dočasný adresář, `site.output` z konfigurace se nemá měnit.
+
 ```python
 @hookimpl
 def after_page_written(self, page_cfg, html_path, output_dir, records, config):

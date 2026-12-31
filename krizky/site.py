@@ -16,6 +16,8 @@ from krizky.render import (
     DEFAULT_PAGINATE_BY,
     DEFAULT_PAGINATION_BOUNDARY,
     DEFAULT_PAGINATION_WINDOW,
+    PageWriter,
+    SiteError,
     render_config_str,
 )
 
@@ -60,20 +62,18 @@ def _make_absolute_url(base_url: str):
     return _absolute_url
 
 
-class SiteError(Exception):
-    """Raised when site generation fails."""
-
-
-def build_site(config: dict, config_dir: Path, pm=None) -> None:
+def build_site(config: dict, config_dir: Path, pm=None, output_dir: Path | None = None) -> None:
     """Generate HTML pages from the existing SQLite database.
 
     Args:
         config: Parsed krizky configuration dict.
         config_dir: Directory of the config file; relative paths are resolved
             against it.
+        pm: Plugin manager; by default installed and local plugins are loaded.
+        output_dir: Where to write; by default ``site.output`` from the config.
 
     Raises:
-        SiteError: If the database or templates directory is missing, or a
+        SiteError: If a path is empty or used twice, the database or templates directory is missing, or a
             referenced template does not exist.
     """
     sources = config["sources"]
@@ -92,7 +92,8 @@ def build_site(config: dict, config_dir: Path, pm=None) -> None:
             f"Database not found: {db_path}. Run 'krizky fetch sources --transform' first."
         )
 
-    output_dir = (config_dir / site["output"]).resolve()
+    if output_dir is None:
+        output_dir = (config_dir / site["output"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
     templates_dir = (config_dir / site["templates"]).resolve()
@@ -106,7 +107,7 @@ def build_site(config: dict, config_dir: Path, pm=None) -> None:
                 jinja2.FileSystemLoader(str(_BUILTIN_TEMPLATES)),
             ]
         ),
-        autoescape=jinja2.select_autoescape(["html"]),
+        autoescape=jinja2.select_autoescape(["html", "xml"]),
         keep_trailing_newline=True,
     )
     jinja_env.filters["md"] = md_filter
@@ -156,7 +157,8 @@ def _generate(
 
     # Load tables and docs first so site.title / site.description can reference them.
     tables_ctx = {
-        name: fetch_table(conn, name, key_col=tbl.get("key")) for name, tbl in tables_cfg.items()
+        name: fetch_table(conn, name, key_col=tbl.get("key"), order_by=tbl.get("order_by"))
+        for name, tbl in tables_cfg.items()
     }
     docs_ctx = _load_docs(sources.get("docs", {}), sources_output)
     _site_render_ctx = {"tables": tables_ctx, "docs": docs_ctx}
@@ -190,6 +192,7 @@ def _generate(
     if pm is not None:
         pm.hook.copy_plugin_assets(output_dir=output_dir, config=config, config_dir=config_dir)
 
+    writer = PageWriter(output_dir)
     for page_name, page_cfg in site.get("pages", {}).items():
         paginate_by = page_cfg.get("paginate_by", global_paginate_by)
         if page_cfg.get("paginate") is False:
@@ -220,7 +223,7 @@ def _generate(
                 main_table=main_table,
                 order_by=order_by,
                 ordering=ordering,
-                output_dir=output_dir,
+                writer=writer,
                 base_ctx={**base_ctx, "page_name": page_name},
                 paginate_by=paginate_by,
                 pagination_window=pagination_window,

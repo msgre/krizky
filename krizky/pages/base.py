@@ -2,12 +2,11 @@
 
 import sqlite3
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Protocol
 
 import jinja2
 
-from krizky.render import render_config_str
+from krizky.render import PageWriter, file_path, render_config_str
 
 
 def resolve_page_site(
@@ -57,7 +56,7 @@ class RenderContext:
     main_table: str
     order_by: str
     ordering: str
-    output_dir: Path
+    writer: PageWriter
     base_ctx: dict
     paginate_by: int
     pagination_window: int = 2
@@ -66,6 +65,11 @@ class RenderContext:
     config: dict = field(default_factory=dict)
     head_injections: str = ""
     body_end_injections: str = ""
+
+    def owner(self, detail: str = "") -> str:
+        """Return a description of the current page for error messages."""
+        name = f"page '{self.base_ctx.get('page_name', '')}'"
+        return f"{name}, {detail}" if detail else name
 
 
 class PageProcessor(Protocol):
@@ -80,12 +84,15 @@ def fire_after_page_written(
     html_path: str,
     records: list[dict],
 ) -> None:
-    """Call the after_page_written hook if a plugin manager is available."""
+    """Call the after_page_written hook if a plugin manager is available.
+
+    The hook gets the path of the written file, so /katalog/ becomes /katalog/index.html.
+    """
     if ctx.pm is not None:
         ctx.pm.hook.after_page_written(
             page_cfg=page_cfg,
-            html_path=html_path,
-            output_dir=ctx.output_dir,
+            html_path=file_path(html_path),
+            output_dir=ctx.writer.output_dir,
             records=records,
             config=ctx.config,
         )

@@ -85,7 +85,9 @@ sources:
             output: uvod.md                   # povinné
 ```
 
-Tabulka bez `id` se při stahování přeskočí. Hodí se pro data, která už v databázi jsou.
+Tabulka bez `id` se při stahování přeskočí. Hodí se pro data, která už v databázi jsou. Může to být i pohled (view).
+
+Záznamy v `tables.X` jsou v pořadí, v jakém se do tabulky vložily. Jiné pořadí nastaví `order_by` u tabulky, například `order_by: poradi desc`. Pořadí záznamů na stránkách řídí `site.order_by`; pohled a tabulka `WITHOUT ROWID` pořadí vložení nemají, u nich ho nastavte.
 
 Podrobný popis zdrojů, transform skriptů a sqlite-utils vzorů: **[docs/sources.md](docs/sources.md)**
 
@@ -158,6 +160,12 @@ path: "/{{ category.slug }}.html"
 title: "{{ tables.typy[record.typ_slug].nazev }} — Web"  # cross-table
 ```
 
+Pro `path` platí navíc:
+
+- Cesta s `/` na konci je adresář: `/katalog/` se zapíše do `/katalog/index.html` a další stránky výpisu mají adresu `/katalog/2/`, `/katalog/3/`. Bez lomítka je to `/katalog.html` a `/katalog-2.html`.
+- Každá použitá hodnota musí být vyplněná. Prázdná nebo neexistující ukončí build chybou se jménem stránky a záznamu. Nepovinnou část cesty dejte do `{% if %}`.
+- Dvě stránky nesmějí mít stejnou cestu, build by jinak jednu přepsal. Skončí chybou, která jmenuje obě.
+
 ## Workflow
 
 ```bash
@@ -166,9 +174,6 @@ uv run krizky fetch sources --transform
 
 # 2. Generování webu
 uv run krizky build site
-
-# 3. Nebo oboje najednou
-uv run krizky build
 ```
 
 ## CLI
@@ -183,8 +188,7 @@ krizky [--config <path>] <příkaz>
 | `krizky init [DIR]` | Vytvoří kostru nového projektu |
 | `krizky fetch sources [--transform]` | Stáhne tabulky a dokumenty; s `--transform` spustí i transform skripty |
 | `krizky fetch photos` | Stáhne metadata fotek z Google Drive a Cloudflare |
-| `krizky build` | Kompletní build (fotky + web) |
-| `krizky build site [--force] [--dry-run] [-v]` | Pouze HTML stránky (použije existující DB); `-v` vypíše ladicí informace a u chyby i celý traceback |
+| `krizky build site [--dry-run] [-v]` | HTML stránky z existující databáze, vždy celý web; `--dry-run` web sestaví jen zkušebně a do `site.output` nic nezapíše; `-v` vypíše ladicí informace a u chyby i celý traceback |
 | `krizky build photos [--force] [--dry-run]` | Pouze zpracování a upload fotek |
 
 ## Adresářová struktura projektu
