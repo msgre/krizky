@@ -64,7 +64,8 @@ def _substitute_env(value: Any) -> Any:
     """Recursively substitute ENV variable references in config values.
 
     A string starting with '$' is replaced by the environment variable of that name,
-    '$$' at the start stands for a literal '$'. An unset variable in a mapping is
+    '$$' at the start stands for a literal '$'
+    and so does a '$' alone. An unset variable in a mapping is
     reported when the value is read, see _EnvDict.
 
     Raises:
@@ -73,7 +74,7 @@ def _substitute_env(value: Any) -> Any:
     if isinstance(value, str):
         if value.startswith("$$"):
             return value[1:]
-        if value.startswith("$"):
+        if value.startswith("$") and len(value) > 1:
             env_value = os.environ.get(value[1:])
             return _MissingEnv(value[1:]) if env_value is None else env_value
         return value

@@ -142,9 +142,11 @@ def test_env_substitution_missing_in_list(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_double_dollar_is_a_literal_dollar(tmp_path: Path) -> None:
-    p = write_yaml(tmp_path, "site:\n    a: $$100 za noc\n    b: [$$5]\n    c: cena 5$$\n")
+    p = write_yaml(
+        tmp_path, "site:\n    a: $$100 za noc\n    b: [$$5]\n    c: cena 5$$\n    d: $\n"
+    )
     site = load_config(str(p))["site"]
-    assert site == {"a": "$100 za noc", "b": ["$5"], "c": "cena 5$$"}
+    assert site == {"a": "$100 za noc", "b": ["$5"], "c": "cena 5$$", "d": "$"}
 
 
 # ---------------------------------------------------------------------------
