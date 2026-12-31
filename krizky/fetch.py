@@ -1,5 +1,6 @@
 """Fetching Google Sheets, Google Docs, and Google Drive photo metadata for krizky."""
 
+import http.client
 import os
 import re
 import sqlite3
@@ -28,6 +29,11 @@ class TransformError(Exception):
 _LOCK_TIMEOUT = 30
 
 
+def _reason(exc: Exception) -> str:
+    """Return the text of a download error; some exceptions have an empty one."""
+    return str(getattr(exc, "reason", None) or exc) or type(exc).__name__
+
+
 def fetch_sheet(sheet_id: str, gid: str, output_path: Path, skip_rows: int = 0) -> None:
     """Download a Google Sheet tab as CSV and write it to *output_path*.
 
@@ -48,9 +54,9 @@ def fetch_sheet(sheet_id: str, gid: str, output_path: Path, skip_rows: int = 0) 
         raise FetchError(
             f"HTTP error {exc.code} while fetching sheet id={sheet_id!r} gid={gid!r}: {exc.reason}"
         ) from exc
-    except urllib.error.URLError as exc:
+    except (OSError, http.client.HTTPException) as exc:  # also a connection lost while reading
         raise FetchError(
-            f"URL error while fetching sheet id={sheet_id!r} gid={gid!r}: {exc.reason}"
+            f"Download error while fetching sheet id={sheet_id!r} gid={gid!r}: {_reason(exc)}"
         ) from exc
 
     content = raw_bytes.decode("utf-8")
@@ -80,8 +86,10 @@ def fetch_doc(doc_id: str, output_path: Path) -> None:
         raise FetchError(
             f"HTTP error {exc.code} while fetching doc id={doc_id!r}: {exc.reason}"
         ) from exc
-    except urllib.error.URLError as exc:
-        raise FetchError(f"URL error while fetching doc id={doc_id!r}: {exc.reason}") from exc
+    except (OSError, http.client.HTTPException) as exc:  # also a connection lost while reading
+        raise FetchError(
+            f"Download error while fetching doc id={doc_id!r}: {_reason(exc)}"
+        ) from exc
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(raw_bytes)
@@ -139,7 +147,9 @@ def _fetch_lock(directory: Path) -> Iterator[None]:
     path.touch()
     with closing(sqlite3.connect(path, timeout=0, isolation_level=None)) as conn:
         try:
-            conn.execute("BEGIN EXCLUSIVE")
+            # Not EXCLUSIVE: that one fails while another process only tries to get
+            # the lock, so two runs started together could reject each other.
+            conn.execute("BEGIN IMMEDIATE")
         except sqlite3.Error as exc:
             if exc.sqlite_errorcode == sqlite3.SQLITE_BUSY:
                 raise FetchError(
@@ -325,7 +335,8 @@ def fetch_sources(config: dict, config_dir: Path, transform: bool = False) -> No
             else:
                 _fetch_all(config, config_dir, None)
     except OSError as exc:
-        raise FetchError(f"Cannot access {exc.filename}: {exc.strerror}") from exc
+        problem = f"Cannot access {exc.filename}: {exc.strerror}" if exc.filename else str(exc)
+        raise FetchError(problem) from exc
 
 
 def _fetch_and_transform(config: dict, config_dir: Path) -> None:
@@ -341,7 +352,7 @@ def _fetch_and_transform(config: dict, config_dir: Path) -> None:
     _remove_working_dbs(db_path)
     # Unique name: a script left over from a killed run may still write to its copy.
     handle, work_name = tempfile.mkstemp(
-        dir=db_path.parent, prefix=f"{db_path.name}.", suffix=".new"
+        dir=db_path.parent, prefix=f"{db_path.name}.krizky-", suffix=".new"
     )
     os.close(handle)
     work_path = Path(work_name)
@@ -368,9 +379,9 @@ def _open_watch(db_path: Path) -> _ChangeWatch:
 
 def _remove_working_dbs(db_path: Path) -> None:
     """Remove copies of the database, a killed run leaves one behind. Needs the lock."""
-    # The middle part is the random name from mkstemp().
+    # The part after "krizky-" is the random name from mkstemp().
     pattern = re.compile(
-        rf"{re.escape(db_path.name)}\.[a-z0-9_]{{8}}\.new(-journal|-wal|-shm)?", re.ASCII
+        rf"{re.escape(db_path.name)}\.krizky-[a-z0-9_]{{8}}\.new(-journal|-wal|-shm)?", re.ASCII
     )
     for path in db_path.parent.iterdir():
         if pattern.fullmatch(path.name):

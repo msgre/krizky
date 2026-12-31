@@ -1,5 +1,6 @@
 """Tests for krizky.fetch module."""
 
+import http.client
 import inspect
 import sqlite3
 import stat
@@ -345,6 +346,73 @@ def test_second_run_at_the_same_time_is_an_error(tmp_path: Path, transform: bool
     assert _rows(tmp_path, "places") == ["a"]
 
 
+def test_lock_is_free_while_another_process_only_tries_it(tmp_path: Path) -> None:
+    """Every attempt reads the lock file first; reading must not block the winner."""
+    with krizky.fetch._fetch_lock(tmp_path):
+        pass
+    with closing(sqlite3.connect(tmp_path / ".fetch.lock", isolation_level=None)) as other:
+        other.execute("BEGIN")
+        other.execute("SELECT * FROM sqlite_master").fetchall()
+        with krizky.fetch._fetch_lock(tmp_path):
+            pass
+
+
+def test_exactly_one_of_simultaneous_runs_gets_the_lock(tmp_path: Path) -> None:
+    runs = 4
+    for _ in range(25):
+        start, tried = threading.Barrier(runs), threading.Barrier(runs)
+        results = []
+
+        def run(start: threading.Barrier, tried: threading.Barrier, results: list) -> None:
+            start.wait()
+            try:
+                with krizky.fetch._fetch_lock(tmp_path):
+                    results.append("ok")
+                    tried.wait()
+            except FetchError:
+                results.append("rejected")
+                tried.wait()
+
+        threads = [threading.Thread(target=run, args=(start, tried, results)) for _ in range(runs)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert sorted(results) == ["ok"] + ["rejected"] * (runs - 1)
+
+
+@pytest.mark.parametrize(
+    ("error", "text"),
+    [
+        (ConnectionResetError("Connection reset by peer"), "Connection reset by peer"),
+        (TimeoutError("The read operation timed out"), "The read operation timed out"),
+        (http.client.IncompleteRead(b"abc"), "IncompleteRead"),
+    ],
+)
+def test_connection_lost_while_reading_is_reported(
+    tmp_path: Path, error: Exception, text: str
+) -> None:
+    response = _make_mock_response(b"")
+    response.read.side_effect = error
+    config = {"sources": {"output": "sources", "tables": {"places": {"id": "x", "gid": "0"}}}}
+    with (
+        patch("urllib.request.urlopen", return_value=response),
+        pytest.raises(FetchError, match=text) as info,
+    ):
+        fetch_sources(config, tmp_path)
+    assert "None" not in str(info.value)
+    assert "sheet id='x'" in str(info.value)
+
+
+def test_system_error_without_a_file_name(tmp_path: Path) -> None:
+    config = {"sources": {"output": "sources", "tables": {}}}
+    with (
+        patch("krizky.fetch._fetch_all", side_effect=OSError("Too many open files")),
+        pytest.raises(FetchError, match=r"^Too many open files$"),
+    ):
+        fetch_sources(config, tmp_path)
+
+
 def test_killed_run_leaves_no_lock_and_its_copy_is_removed(tmp_path: Path) -> None:
     _make_script(tmp_path, "#!/usr/bin/env bash\nkill -9 $PPID\n", "kill.sh")
     code = """
@@ -360,12 +428,12 @@ with patch("krizky.fetch.fetch_sheet"):
     killed = subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=False)
     assert killed.returncode == -9
     sources = tmp_path / "sources"
-    assert len(list(sources.glob("data.db.*.new"))) == 1
-    (sources / "data.db.zaloha.new").write_text("mine")
+    assert len(list(sources.glob("data.db.krizky-*.new"))) == 1
+    (sources / "data.db.20270101.new").write_text("mine")
 
     _make_script(tmp_path, _INSERT, "insert.sh")
     _fetch(tmp_path, {"places": _TABLE})
-    assert sorted(p.name for p in sources.glob("data.db*")) == ["data.db", "data.db.zaloha.new"]
+    assert sorted(p.name for p in sources.glob("data.db*")) == ["data.db", "data.db.20270101.new"]
 
 
 @pytest.mark.parametrize("journal", ["DELETE", "WAL"])
