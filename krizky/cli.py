@@ -84,7 +84,7 @@ sources:
               quality: 80
             - format: jpg
               mime: image/jpeg
-              optimalizator: cjpeg
+              optimizer: cjpeg
               quality: 80
         sizes:
             - name: micro

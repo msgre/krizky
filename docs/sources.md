@@ -126,7 +126,7 @@ sources:
         formats:
             - {format: avif, mime: image/avif, quality: 60}
             - {format: webp, mime: image/webp, quality: 80}
-            - {format: jpg,  mime: image/jpeg, optimalizator: cjpeg, quality: 80}
+            - {format: jpg,  mime: image/jpeg, optimizer: cjpeg, quality: 80}
         sizes:
             - {name: micro,  max_width: 150}
             - {name: thumb,  max_width: 330}
