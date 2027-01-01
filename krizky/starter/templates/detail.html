@@ -1,0 +1,10 @@
+{% extends "zaklad.html" %}
+
+{% block obsah %}
+  <h1>{{ record.nazev }}</h1>
+  <p>
+    <a href="/typ-{{ record.typ_slug }}.html">{{ record.typ }}</a>,
+    {{ record.obec }}{% if record.vydatnost %}, vydatnost {{ record.vydatnost }} litrů za minutu{% endif %}
+  </p>
+  <p>{{ record.popis }}</p>
+{% endblock %}

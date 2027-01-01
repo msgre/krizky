@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site.page_title }}{% if site.page_title != site.title %} — {{ site.title }}{% endif %}</title>
+  <meta name="description" content="{{ site.page_description }}">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  {{ head_injections | safe }}
+  {% block hlavicka %}{% endblock %}
+</head>
+<body>
+  <header><a href="/">{{ site.title }}</a></header>
+  <main>
+    {% block obsah %}{% endblock %}
+  </main>
+  <footer>Aktualizováno {{ build.last_update | strftime("%d. %m. %Y") }}</footer>
+  {{ body_end_injections | safe }}
+</body>
+</html>

@@ -2,154 +2,18 @@
 
 import importlib.metadata
 import logging
+import shlex
+import tempfile
 import traceback
 from pathlib import Path
 from types import TracebackType
 
 import click
 
-from krizky.config import ConfigError, load_config, validate_config
+from krizky.config import ConfigError, load_config, missing_env_vars, validate_config
+from krizky.scaffold import ExistingFilesError, ScaffoldError, create_project, needs_krizky
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-
-
-# ---------------------------------------------------------------------------
-# Templates used by `krizky init`
-# ---------------------------------------------------------------------------
-
-_CONFIG_YAML_TEMPLATE = """\
-# krizky configuration file
-# See https://github.com/your-org/krizky for full documentation.
-
-sources:
-    # Directory where downloaded source files are stored (gitignored).
-    output: ./sources
-
-    # SQLite database file produced by transform scripts.
-    database: data.db
-
-    tables:
-        # Each key here becomes a table name in the SQLite database.
-        data:
-            # Google Sheets document ID (from the URL).
-            id: "YOUR_SHEET_ID"
-            # Tab ID within the document (gid= parameter in the URL).
-            gid: "0"
-            # Skip N leading rows before the actual data begins.
-            skip_rows: 3
-            # Exactly one table must be marked as the main dataset.
-            main: true
-            # Optional bash script that transforms the raw CSV into the DB.
-            transform: ./transforms/data.sh
-
-        snippets:
-            id: "YOUR_SHEET_ID"
-            gid: "123456"
-            # Column whose values become dict keys in Jinja2 context.
-            key: key
-            transform: ./transforms/snippets.sh
-
-    docs:
-        # Each key here becomes a variable available as {{ docs.<key> }}.
-        uvod:
-            id: "YOUR_DOC_ID"
-            # Transform script is required for docs entries.
-            transform: ./transforms/uvod.sh
-            # Output filename produced by the transform script (required).
-            output: uvod.md
-
-    photos:
-        base_url: https://photos.example.com
-        source:
-            type: gdrive
-            folder_id: YOUR_GDRIVE_FOLDER_ID
-            # Sensitive values: use $ENV_VAR_NAME syntax.
-            account_key: $GDRIVE_ACCOUNT_KEY
-            metadata: ./sources/photos/gdrive_metadata.json
-        destination:
-            type: cloudflare
-            bucket: YOUR_BUCKET_NAME
-            account_id: $CF_ACCOUNT_ID
-            access_key_id: $CF_ACCESS_KEY_ID
-            secret_access_key: $CF_SECRET_ACCESS_KEY
-            metadata: ./sources/photos/cf_metadata.json
-        formats:
-            - format: avif
-              mime: image/avif
-              quality: 60
-            - format: webp
-              mime: image/webp
-              quality: 80
-            - format: jpg
-              mime: image/jpeg
-              optimalizator: cjpeg
-              quality: 80
-        sizes:
-            - name: micro
-              max_width: 150
-            - name: thumb
-              max_width: 330
-            - name: small
-              max_width: 680
-            - name: medium
-              max_width: 960
-            - name: big
-              max_width: 1600
-
-site:
-    # Human-readable site title — available in templates as {{ site.title }}.
-    title: My krizky Site
-    # Short description inserted into <meta name="description"> (optional).
-    description: A short description of this site.
-    # BCP 47 language tag used in <html lang="…"> (optional).
-    language: cs
-    # strftime format strings for use in templates (optional).
-    date_format: "%-d. %-m. %Y"
-    time_format: "%H:%M:%S"
-    datetime_format: "%-d. %-m. %Y %H:%M:%S"
-    base_url: https://example.com
-    # Directory with static assets (CSS, JS, fonts, images).
-    assets: ./assets
-    # Base URL for assets as used in templates (e.g. /assets or https://cdn.example.com/assets).
-    assets_url: /assets
-    # Output directory for generated HTML pages.
-    output: ./docs/
-    # Global pagination (number of records per page).
-    paginate_by: 10
-    # Column to sort records by (default: rowid).
-    order_by: rowid
-    # Sort direction: asc or desc.
-    ordering: desc
-    # Directory containing Jinja2 templates.
-    templates: ./templates
-
-    pages:
-        homepage:
-            query:
-                limit: 10
-            path: /index.html
-            template: index.html
-
-        all:
-            path: /all.html
-            template: all.html
-
-        detail:
-            detail: true
-            path: "/{{ record.slug }}.html"
-            title: "{{ record.nazev }} — My krizky Site"
-            template: detail.html
-"""
-
-_ENV_EXAMPLE_TEMPLATE = """\
-# Google Drive service account key file path
-GDRIVE_ACCOUNT_KEY=
-
-# Cloudflare R2 credentials
-CF_ACCOUNT_ID=
-CF_ACCESS_KEY_ID=
-CF_SECRET_ACCESS_KEY=
-"""
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +52,21 @@ def _format_error_line(exc: BaseException, plugin: str | None) -> str:
     return f"ERROR: {prefix}{type(exc).__name__}: {exc}"
 
 
-@click.group()
+class _KrizkyGroup(click.Group):
+    """Root group that reports ConfigError from any command, plugin ones included.
+
+    A missing environment variable is found only when a command reads the value.
+    """
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except ConfigError as exc:
+            click.echo(click.style(f"ERROR: {exc.message}", fg="red"))
+            raise SystemExit(1) from None
+
+
+@click.group(cls=_KrizkyGroup)
 @click.option(
     "--config",
     default="config.yaml",
@@ -222,6 +100,14 @@ def validate(ctx: click.Context) -> None:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None
 
+    if missing := missing_env_vars(config):
+        click.echo(
+            click.style(
+                f"WARNING: Environment variables not set: {', '.join(missing)}. "
+                "Commands that need them will fail.",
+                fg="yellow",
+            )
+        )
     click.echo(click.style("OK: Configuration is valid.", fg="green"))
 
 
@@ -231,41 +117,50 @@ def validate(ctx: click.Context) -> None:
 
 
 @cli.command()
-@click.argument("directory", default=".", type=click.Path())
+@click.argument("directory", default=".", type=click.Path(file_okay=False))
 def init(directory: str) -> None:
-    """Initialise a new krizky project in DIRECTORY (default: current dir)."""
-    target = Path(directory).resolve()
-    target.mkdir(parents=True, exist_ok=True)
+    """Create a small working site in DIRECTORY (default: current dir).
 
-    # Check if directory is non-empty
-    existing = list(target.iterdir())
-    if existing:
-        click.confirm(
-            f"Directory '{target}' is not empty. Continue anyway?",
-            abort=True,
+    Existing files are never overwritten. The output is in Czech, like the sample site.
+    """
+    try:
+        kept = create_project(Path(directory))
+    except ExistingFilesError as exc:
+        click.echo(
+            click.style(
+                "CHYBA: Tyhle soubory už ve složce jsou a příkaz by je přepsal:\n"
+                + "".join(f"  {name}\n" for name in exc.files)
+                + "Nic se nezměnilo. Zvolte jinou složku, třeba: krizky init novy-web",
+                fg="red",
+            )
         )
+        raise SystemExit(1) from None
+    except (ScaffoldError, OSError) as exc:
+        click.echo(click.style(f"CHYBA: Projekt se nepodařilo vytvořit. {exc}", fg="red"))
+        raise SystemExit(1) from None
 
-    # Generate config.yaml
-    config_file = target / "config.yaml"
-    config_file.write_text(_CONFIG_YAML_TEMPLATE, encoding="utf-8")
-    click.echo(f"Created {config_file}")
+    click.echo(click.style("Hotovo. Vznikl ukázkový web o studánkách.", fg="green"))
+    for name in kept:
+        click.echo(f"Soubor {name} už existoval, zůstal beze změny.")
 
-    # Generate .env.example
-    env_example = target / ".env.example"
-    env_example.write_text(_ENV_EXAMPLE_TEMPLATE, encoding="utf-8")
-    click.echo(f"Created {env_example}")
-
-    # Create standard directories
-    for dirname in ("templates", "assets", "transforms"):
-        d = target / dirname
-        d.mkdir(exist_ok=True)
-        click.echo(f"Created {d}/")
-
-    click.echo(click.style("\nProject initialised successfully.", fg="green"))
-    click.echo("Next steps:")
-    click.echo("  1. Edit config.yaml with your Google Sheets/Docs IDs.")
-    click.echo("  2. Copy .env.example to .env and fill in your credentials.")
-    click.echo("  3. Add Jinja2 templates to the templates/ directory.")
+    steps = [
+        ("Zkontrolujte nastavení:", "uv run krizky validate"),
+        ("Sestavte web:", "uv run krizky build site"),
+        ("Spusťte prohlížení:", "uv run python -m http.server 8000 --directory web"),
+    ]
+    if needs_krizky(Path(directory)):
+        steps.insert(0, ("Přidejte krizky:", "uv add git+https://github.com/msgre/krizky"))
+    if Path(directory).resolve() != Path.cwd():
+        steps.insert(0, ("Vstupte do složky:", f"cd {shlex.quote(directory)}"))
+    click.echo("\nCo dál? Příkazy vložte jeden po druhém:\n")
+    for number, (label, command) in enumerate(steps, start=1):
+        click.echo(f"  {number}. {label:<25}{command}")
+    click.echo(
+        "\nWeb pak najdete v prohlížeči na adrese http://localhost:8000\n"
+        "Prohlížení ukončíte v terminálu klávesami Ctrl+C.\n\n"
+        "Název webu změníte v souboru config.yaml. Je v něm i návod,\n"
+        "jak připojit vlastní tabulku z Googlu."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -312,25 +207,50 @@ def fetch_sources(ctx: click.Context, transform: bool) -> None:
 
 
 @cli.group(invoke_without_command=True)
-@click.option(
-    "--force", is_flag=True, default=False, help="Skip change detection, force full rebuild."
-)
-@click.option(
-    "--dry-run", is_flag=True, default=False, help="Show what would happen without doing it."
-)
 @click.pass_context
-def build(ctx: click.Context, force: bool, dry_run: bool) -> None:
-    """Build the site (complete build)."""
+def build(ctx: click.Context) -> None:
+    """Build the site or photos, see the subcommands."""
     if ctx.invoked_subcommand is None:
-        click.echo("not implemented")
+        click.echo(
+            click.style(
+                "ERROR: 'krizky build' without a subcommand is not available. "
+                "Run 'krizky build photos' (if you use krizky-photos) and 'krizky build site'.",
+                fg="red",
+            )
+        )
+        raise SystemExit(1)
+
+
+def _dry_run_site(config: dict, config_dir: Path) -> None:
+    """Build the site into a temporary directory and report how many files it has."""
+    from krizky.site import build_site as _build_site
+
+    output_dir = (config_dir / config["site"]["output"]).resolve()
+    with tempfile.TemporaryDirectory(prefix="krizky-") as tmp:
+        _build_site(config, config_dir=config_dir, output_dir=Path(tmp))
+        files = [p.relative_to(tmp) for p in Path(tmp).rglob("*") if p.is_file()]
+    new = sum(not (output_dir / f).exists() for f in files)
+    click.echo(
+        click.style(
+            f"OK: Dry run, nothing written. The build would write {len(files)} files "
+            f"to {output_dir}, {new} of them new.",
+            fg="green",
+        )
+    )
 
 
 @build.command("site")
 @click.option(
-    "--force", is_flag=True, default=False, help="Skip change detection, force full rebuild."
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Has no effect, the site is always rebuilt in full.",
 )
 @click.option(
-    "--dry-run", is_flag=True, default=False, help="Show what would happen without doing it."
+    "--dry-run",
+    is_flag=True,
+    default=False,
+    help="Build into a temporary directory and report the result, keep the output as it is.",
 )
 @click.option(
     "--verbose",
@@ -372,8 +292,13 @@ def build_site(ctx: click.Context, force: bool, dry_run: bool, verbose: bool) ->
 
     try:
         click.echo("Building site...")
-        _build_site(config, config_dir=Path(config_path).parent)
-        click.echo(click.style("OK: Site built successfully.", fg="green"))
+        if dry_run:
+            _dry_run_site(config, Path(config_path).parent)
+        else:
+            _build_site(config, config_dir=Path(config_path).parent)
+            click.echo(click.style("OK: Site built successfully.", fg="green"))
+    except ConfigError:
+        raise
     except SiteError as exc:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None

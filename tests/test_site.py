@@ -1090,3 +1090,141 @@ def test_copy_plugin_assets_runs_after_project_assets(tmp_path: Path) -> None:
     build_site(config, config_dir=tmp_path, pm=pm)
 
     assert plugin.asset_seen is True
+
+
+# ---------------------------------------------------------------------------
+# Paths: empty values, collisions, directories
+# ---------------------------------------------------------------------------
+
+_BOOKS = [
+    {"nazev": "Kytice", "isbn": "80-01", "zanr": "poezie", "zanr_slug": "poezie"},
+    {"nazev": "Babička", "isbn": "80-02", "zanr": "próza", "zanr_slug": "proza"},
+    {"nazev": "Máj", "isbn": "80-03", "zanr": "poezie", "zanr_slug": "poezie"},
+]
+
+
+def _build(tmp_path: Path, records: list[dict], pages: dict, body: str = "{{ filtered|length }}"):
+    config = _setup(tmp_path, records, pages)
+    _make_template(tmp_path, "t.html", body)
+    build_site(config, tmp_path)
+    return tmp_path / "output"
+
+
+@pytest.mark.parametrize("path", ["/{{ record.slug }}.html", "/kniha-{{ record.nazev_x }}.html"])
+def test_missing_value_in_detail_path(tmp_path: Path, path: str) -> None:
+    with pytest.raises(SiteError, match=r"page 'kniha', record nazev='Kytice'.*is empty"):
+        _build(tmp_path, _BOOKS, {"kniha": {"detail": True, "path": path, "template": "t.html"}})
+
+
+def test_empty_category_slug_in_path(tmp_path: Path) -> None:
+    books = [{**_BOOKS[0], "zanr_slug": ""}]
+    pages = {
+        "zanr": {"category": "zanr", "path": "/{{ category.slug }}.html", "template": "t.html"}
+    }
+    with pytest.raises(SiteError, match=r"page 'zanr', category 'poezie'"):
+        _build(tmp_path, books, pages)
+
+
+def test_optional_part_of_path(tmp_path: Path) -> None:
+    path = "/{% if record.dil %}{{ record.dil }}-{% endif %}{{ record.isbn }}.html"
+    out = _build(tmp_path, _BOOKS, {"k": {"detail": True, "path": path, "template": "t.html"}})
+    assert (out / "80-01.html").exists()
+
+
+def test_two_records_with_the_same_path(tmp_path: Path) -> None:
+    pages = {
+        "k": {"detail": True, "path": "/{{ record.zanr_slug }}.html", "template": "t.html"},
+    }
+    with pytest.raises(SiteError, match=r"'/poezie.html' is used twice.*Kytice.*Máj"):
+        _build(tmp_path, _BOOKS, pages)
+
+
+def test_two_pages_with_the_same_path(tmp_path: Path) -> None:
+    pages = {
+        "a": {"path": "/a/", "template": "t.html"},
+        "b": {"path": "/a/index.html", "template": "t.html"},
+    }
+    with pytest.raises(SiteError, match=r"'/a/index.html' is used twice.*page 'a'.*page 'b'"):
+        _build(tmp_path, _BOOKS, pages)
+
+
+def test_directory_paths(tmp_path: Path) -> None:
+    """A trailing slash means index.html in a directory, next pages get a subdirectory."""
+    pages = {
+        "katalog": {"path": "/katalog/", "template": "t.html", "paginate_by": 2},
+        "kniha": {"detail": True, "path": "/kniha/{{ record.isbn }}/", "template": "t.html"},
+        "zanr": {"category": "zanr", "path": "/z/{{ category.slug }}/", "template": "t.html"},
+    }
+    seen = []
+
+    class _Recorder:
+        @hookimpl
+        def after_page_written(self, page_cfg, html_path, output_dir, records, config):
+            seen.append(html_path)
+
+    pm = get_plugin_manager(tmp_path)
+    pm.register(_Recorder())
+    config = _setup(tmp_path, _BOOKS, pages)
+    body = "{% if pagination %}{{ pagination.next_url }}|{{ pagination.prev_url }}{% endif %}"
+    _make_template(tmp_path, "t.html", body)
+    build_site(config, tmp_path, pm=pm)
+
+    out = tmp_path / "output"
+    assert (out / "katalog" / "index.html").read_text() == "/katalog/2/|None"
+    assert (out / "katalog" / "2" / "index.html").read_text() == "None|/katalog/"
+    assert (out / "kniha" / "80-01" / "index.html").exists()
+    assert (out / "z" / "proza" / "index.html").exists()
+    assert "/katalog/index.html" in seen
+    assert "/kniha/80-01/index.html" in seen
+
+
+def test_file_from_earlier_build_in_the_way(tmp_path: Path) -> None:
+    (tmp_path / "output").mkdir()
+    (tmp_path / "output" / "katalog").write_text("old")
+    with pytest.raises(SiteError, match=r"page 'katalog'.*in the way"):
+        _build(tmp_path, _BOOKS, {"katalog": {"path": "/katalog/", "template": "t.html"}})
+
+
+# ---------------------------------------------------------------------------
+# XML escaping, titles that are not text, views
+# ---------------------------------------------------------------------------
+
+
+def test_xml_template_is_escaped(tmp_path: Path) -> None:
+    config = _setup(
+        tmp_path,
+        [{"nazev": "Simon & Garfunkel <živě>"}],
+        {"sitemap": {"path": "/sitemap.xml", "template": "sitemap.xml"}},
+    )
+    _make_template(tmp_path, "sitemap.xml", "<u>{{ filtered[0].nazev }}</u>")
+    build_site(config, tmp_path)
+    xml = (tmp_path / "output" / "sitemap.xml").read_text(encoding="utf-8")
+    assert xml == "<u>Simon &amp; Garfunkel &lt;živě&gt;</u>"
+
+
+@pytest.mark.parametrize(("value", "expected"), [(2027, "2027"), (None, ""), ("a{{ x }}", "a1")])
+def test_render_config_str_other_types(value: object, expected: str) -> None:
+    assert render_config_str(value, x=1) == expected
+
+
+def test_view_and_table_without_rowid(tmp_path: Path) -> None:
+    pages = {
+        "vse": {"path": "/vse.html", "template": "t.html"},
+        "zanr": {"category": "zanr", "path": "/{{ category.slug }}.html", "template": "t.html"},
+    }
+    config = _setup(tmp_path, _BOOKS, pages)
+    with sqlite3.connect(tmp_path / "sources" / "data.db") as conn:
+        conn.execute("CREATE VIEW knihy AS SELECT * FROM data")
+        conn.execute("CREATE TABLE staty (kod TEXT PRIMARY KEY, poradi INT) WITHOUT ROWID")
+        conn.executemany("INSERT INTO staty VALUES (?, ?)", [("cz", 3), ("pl", 1), ("sk", 2)])
+    conn.close()
+    config["sources"]["tables"] = {
+        "knihy": {"main": True},
+        "staty": {"order_by": "poradi desc"},
+    }
+    _make_template(
+        tmp_path, "t.html", "{{ filtered|length }} {{ tables.staty|map(attribute='kod')|join }}"
+    )
+    build_site(config, tmp_path)
+    assert (tmp_path / "output" / "vse.html").read_text() == "3 czskpl"
+    assert (tmp_path / "output" / "poezie.html").read_text() == "2 czskpl"

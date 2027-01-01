@@ -1,0 +1,5 @@
+# Soubory, které do gitu nepatří: hesla a to, co jde znovu vytvořit.
+.env
+.venv/
+sources/
+web/

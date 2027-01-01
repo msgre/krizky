@@ -4,12 +4,16 @@ Univerzální generátor statických webů z Google Sheets, Google Docs a fotek 
 
 Data se stahují z veřejně sdílených Google dokumentů, transformují bash skripty, ukládají do SQLite a renderují přes Jinja2 šablony. Výstupem jsou statické HTML stránky.
 
+**Začínáte s krizky nebo nejste programátor? Otevřete [průvodce](docs/pruvodce/README.md).** Provede vás od instalace po hotový web. Zbytek téhle stránky je technický přehled.
+
 ## Instalace
 
 ### Systémové závislosti
 
+Pro základní web nejsou potřeba, stačí uv.
+
 - **[pandoc](https://pandoc.org/)** — konverze Google Docs (DOCX → Markdown) v transform skriptech
-- **[cjpeg](https://www.ijg.org/)** — optimalizace JPEG fotek
+- **[cjpeg](https://www.ijg.org/)** — optimalizace JPEG fotek (plugin krizky-photos)
 
 ```bash
 # macOS
@@ -33,11 +37,16 @@ uv run pytest
 ## Nový projekt
 
 ```bash
-uv run krizky init            # inicializuje projekt v aktuálním adresáři
-uv run krizky init ./muj-web  # nebo v konkrétním adresáři
+uvx --from git+https://github.com/msgre/krizky krizky init muj-web
+cd muj-web
+uv run krizky validate
+uv run krizky build site
+uv run python -m http.server 8000 --directory web   # http://localhost:8000
 ```
 
-Vytvoří `config.yaml`, `.env.example` a adresáře `templates/`, `assets/`, `transforms/`.
+`krizky init [DIR]` vytvoří malý hotový web o studánkách: konfiguraci, šablony, CSS, ukázková data v CSV i databázi z nich. Sestaví se hned, bez Google účtu, `.env`, pluginů, pandocu a cjpegu. V `config.yaml` je návod, jak připojit vlastní Google tabulku, a odkazy na volitelné pluginy.
+
+Existující soubory `init` nikdy nepřepíše. Když ve složce některý ze souborů ukázky už je, skončí chybou a nic nevytvoří. Výjimkou jsou `pyproject.toml`, `.gitignore` a `.env.example`: ty nechá beze změny a zbytek projektu vytvoří. Když v existujícím `pyproject.toml` chybí krizky, vypíše i příkaz, kterým ho přidáte. Bez `DIR` pracuje v aktuálním adresáři.
 
 ## Konfigurace
 
@@ -54,7 +63,9 @@ account_key: $GDRIVE_ACCOUNT_KEY
 account_id: $CF_ACCOUNT_ID
 ```
 
-Hodnoty se načítají ze souboru `.env` nebo z prostředí (vhodné pro CI/CD).
+Hodnoty se načítají ze souboru `.env` nebo z prostředí (vhodné pro CI/CD). Chybějící proměnná vadí jen příkazu, který hodnotu potřebuje: `krizky build site` se obejde bez klíčů ke Google Drive i k úložišti. Které proměnné chybí, vypíše `krizky validate`.
+
+Hodnota, která má opravdu začínat dolarem, se píše se dvěma: `$$100 za noc` znamená `$100 za noc`.
 
 ```bash
 cp .env.example .env
@@ -74,7 +85,7 @@ sources:
             gid: "0"                                               # ID listu (gid= v URL)
             skip_rows: 3                                           # přeskočit N úvodních řádků (volitelné)
             main: true                                             # právě jedna tabulka musí být hlavní
-            transform: ./transforms/data.sh                        # povinné
+            transform: ./transforms/data.sh                        # převod CSV do databáze
 
     docs:
         uvod:
@@ -82,6 +93,10 @@ sources:
             transform: ./transforms/uvod.sh   # povinné
             output: uvod.md                   # povinné
 ```
+
+Tabulka bez `id` se při stahování přeskočí. Hodí se pro data, která už v databázi jsou. Může to být i pohled (view).
+
+Záznamy v `tables.X` jsou v pořadí, v jakém se do tabulky vložily. Jiné pořadí nastaví `order_by` u tabulky, například `order_by: poradi desc`. Pořadí záznamů na stránkách řídí `site.order_by`; pohled a tabulka `WITHOUT ROWID` pořadí vložení nemají, u nich ho nastavte.
 
 Podrobný popis zdrojů, transform skriptů a sqlite-utils vzorů: **[docs/sources.md](docs/sources.md)**
 
@@ -154,6 +169,12 @@ path: "/{{ category.slug }}.html"
 title: "{{ tables.typy[record.typ_slug].nazev }} — Web"  # cross-table
 ```
 
+Pro `path` platí navíc:
+
+- Cesta s `/` na konci je adresář: `/katalog/` se zapíše do `/katalog/index.html` a další stránky výpisu mají adresu `/katalog/2/`, `/katalog/3/`. Bez lomítka je to `/katalog.html` a `/katalog-2.html`.
+- Každá použitá hodnota musí být vyplněná. Prázdná nebo neexistující ukončí build chybou se jménem stránky a záznamu. Nepovinnou část cesty dejte do `{% if %}`.
+- Dvě stránky nesmějí mít stejnou cestu, build by jinak jednu přepsal. Skončí chybou, která jmenuje obě.
+
 ## Workflow
 
 ```bash
@@ -162,9 +183,6 @@ uv run krizky fetch sources --transform
 
 # 2. Generování webu
 uv run krizky build site
-
-# 3. Nebo oboje najednou
-uv run krizky build
 ```
 
 ## CLI
@@ -176,11 +194,10 @@ krizky [--config <path>] <příkaz>
 | Příkaz | Popis |
 |---|---|
 | `krizky validate` | Ověří konfigurační soubor |
-| `krizky init [DIR]` | Vytvoří kostru nového projektu |
+| `krizky init [DIR]` | Vytvoří malý hotový web s ukázkovými daty, existující soubory nepřepíše |
 | `krizky fetch sources [--transform]` | Stáhne tabulky a dokumenty; s `--transform` spustí i transform skripty |
 | `krizky fetch photos` | Stáhne metadata fotek z Google Drive a Cloudflare |
-| `krizky build` | Kompletní build (fotky + web) |
-| `krizky build site [--force] [--dry-run] [-v]` | Pouze HTML stránky (použije existující DB); `-v` vypíše ladicí informace a u chyby i celý traceback |
+| `krizky build site [--dry-run] [-v]` | HTML stránky z existující databáze, vždy celý web; `--dry-run` web sestaví jen zkušebně a do `site.output` nic nezapíše; `-v` vypíše ladicí informace a u chyby i celý traceback |
 | `krizky build photos [--force] [--dry-run]` | Pouze zpracování a upload fotek |
 
 ## Adresářová struktura projektu

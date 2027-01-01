@@ -78,7 +78,8 @@ class KrizkySpec:
 
         Args:
             page_cfg: Page configuration dict from config.yaml.
-            html_path: Logical HTML path string (e.g. '/mista.html').
+            html_path: Logical HTML path string (e.g. '/mista.html'); always a file,
+                       a page at '/katalog/' gives '/katalog/index.html'.
                        Used by plugins to compute sidecar file paths.
             output_dir: Path to the site output directory.
             records: List of record dicts rendered on this logical page.

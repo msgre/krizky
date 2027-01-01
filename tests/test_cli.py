@@ -124,3 +124,24 @@ def test_find_plugin_in_traceback():
     assert _find_plugin_in_traceback(tb, {"nope"}) is None
     assert _find_plugin_in_traceback(tb, {"tests"}) == "tests"
     assert _find_plugin_in_traceback(None, {"tests"}) is None
+
+
+def test_build_without_subcommand_fails():
+    result = CliRunner().invoke(cli, ["build"])
+    assert result.exit_code == 1
+    assert "krizky build site" in result.output
+
+
+def test_dry_run_before_subcommand_is_rejected():
+    """The option belongs to the subcommand, it must not be silently ignored here."""
+    result = CliRunner().invoke(cli, ["build", "--dry-run", "site"])
+    assert result.exit_code == 2
+
+
+def test_dry_run_writes_nothing(tmp_path):
+    cfg = _project(tmp_path)
+    (tmp_path / "plugins" / "boom.py").unlink()
+    result = _run(cfg, "--dry-run")
+    assert result.exit_code == 0, result.output
+    assert "nothing written" in result.output
+    assert not (tmp_path / "output").exists()
