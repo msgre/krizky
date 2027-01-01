@@ -37,7 +37,7 @@ site:
   templates: ./templates
   assets: ./assets
   output: ./web
-  order_by: rowid    # pořadí jako v tabulce; může tu být i sloupec, třeba nazev
+  order_by: rowid    # pořadí jako v tabulce; podle abecedy řadí slug (nazev by dal Č až za Z)
 
   pages:
     # úvodní stránka se všemi studánkami
@@ -78,3 +78,6 @@ site:
 #
 # Fotky: https://github.com/msgre/krizky-photos
 # Nastavují se klíčem photos: v části sources: a potřebují účet Google a Cloudflare.
+#
+# Data webu pro jiné programy: https://github.com/msgre/krizky-json
+# Nastavují se klíčem json: u stránky, například u stránky uvod.

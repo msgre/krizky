@@ -10,6 +10,7 @@ dependencies = [
     # "krizky-filters",
     # "krizky-photos",
     # "krizky-share",
+    # "krizky-json",
 ]
 
 [tool.uv.sources]
@@ -18,3 +19,4 @@ krizky = { git = "https://github.com/msgre/krizky" }
 # krizky-filters = { git = "https://github.com/msgre/krizky-filters" }
 # krizky-photos = { git = "https://github.com/msgre/krizky-photos" }
 # krizky-share = { git = "https://github.com/msgre/krizky-share" }
+# krizky-json = { git = "https://github.com/msgre/krizky-json" }

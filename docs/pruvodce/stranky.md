@@ -87,7 +87,7 @@ Použít můžete jen některé z nich.
 
 ## Řazení celého webu
 
-O pořadí rozhoduje řádek `order_by` v části `site`. Hodnota `rowid` znamená pořadí jako v tabulce. Chcete-li řadit podle abecedy, napište:
+O pořadí rozhoduje řádek `order_by` v části `site`. Hodnota `rowid` znamená pořadí jako v tabulce. Chcete-li řadit podle abecedy, přepište ji na `slug`:
 
 ```yaml
   order_by: slug

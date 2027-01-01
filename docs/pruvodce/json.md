@@ -4,17 +4,7 @@ JSON je způsob zápisu dat, kterému rozumí programy. Doplněk krizky-json ulo
 
 ## Krok za krokem
 
-1. **Přidejte doplněk.** V ukázkovém projektu připravený není, do souboru `pyproject.toml` proto připište dva řádky. Do seznamu `dependencies`:
-
-   ```toml
-       "krizky-json",
-   ```
-
-   a do části `[tool.uv.sources]`:
-
-   ```toml
-   krizky-json = { git = "https://github.com/msgre/krizky-json" }
-   ```
+1. **Povolte doplněk.** V souboru `pyproject.toml` smažte znak `#` na začátku dvou řádků s `krizky-json`, stejně jako u [mapy](mapa.md#příprava).
 
 2. **Vyberte stránku a sloupce.** V `config.yaml` přidejte ke stránce `uvod`:
 
