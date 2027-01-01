@@ -16,11 +16,11 @@ První dávka. Každá větev obsahuje všechny předchozí větve svého repozi
 | Pořadí | Repozitář | Větev | Obsah | Review |
 |---|---|---|---|---|
 | 1 | krizky | `fix/tiche-chyby` (bc27159) | proměnné až při použití, převod nad kopií databáze, tiché chyby při sestavení, verze 0.3.0 | schváleno |
-| 2 | krizky-map | `fix/obecnost` (e2b339a) | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy | schváleno |
-| 3 | krizky-filters | `fix/obecnost` (f9e6b3a) | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty | schváleno |
+| 2 | krizky-map | `fix/chovani-mapy` (d33a9a2), obsahuje `fix/obecnost` | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy, kolečko podle druhu mapy, mapa na detailu až při dorolování, zvýraznění špendlíku, odkaz na licenci a adresa dlaždic podle pravidel OpenStreetMap | schváleno |
+| 3 | krizky-filters | `fix/fotky-v-kartach` (baf7833), obsahuje `fix/obecnost` | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty, varianty fotek na kartách (`data-photo-srcset`) | schváleno |
 | 4 | krizky-share | `fix/ciselny-titulek` (714bb9a) | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` | schváleno |
 | 5 | krizky-photos | `fix/pojistka-mazani` (a2dc8a9) | mezery v číslování, textové klíče, výpis přeskočených souborů, pojistka proti hromadnému smazání fotek z R2 | schváleno |
-| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (3b1e210) | celý nový web, pojistky dat, tablet a mobil, postup nasazení. Do `main` zatím neslučovat | schváleno |
+| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (c2fd588) | celý nový web, pojistky dat, tablet a mobil, postup nasazení, místa poblíž, filtr obcí, našeptávač, odchylky od ostrého webu. Do `main` zatím neslučovat | schváleno |
 
 Druhá dávka, všechno v krizky a až po první:
 
@@ -41,6 +41,8 @@ krizky-json se neměnil.
 - Core 0.2.0 a aktuální pluginy, `scripts/verify`, čerstvá data z 31. 12. 2026.
 - Adresy detailů stejné jako na ostrém webu.
 - Hledání v hlavičce, menu kategorií, mapa a filtry použitelné na mobilu.
+- Místa poblíž do 1000 m (nejvýš 10), filtr obcí se dvěma úrovněmi a našeptávač, který hledá v názvech, umístění a číslech řádků.
+- Opravené odchylky od ostrého webu: mapa, karty z filtru, menu a lightbox. Seznam je v kroku 5 v [ROADMAP.md](../ROADMAP.md).
 - Zkušební sestavení pro jinou adresu bez indexování, workflow a postup pro ostré nasazení (`NASAZENI.md` webu).
 - Pojistky: posun čísel řádků, velký úbytek míst nebo výřezů a štítek zapsaný dvěma způsoby zastaví sestavení a řeknou, na kterém řádku je chyba nebo jak změnu potvrdit.
 
@@ -61,6 +63,8 @@ krizky-json se neměnil.
 
 - Core 0.3.0: přehled je v sekci `Migration:` commitu bc27159.
 - krizky-map: mapa stránky v adresáři má data v `maps/<cesta>/index.geojson`. Kdo na takové stránce zadává `src` ručně, musí adresu upravit.
+- krizky-map: na stránce s `detail: true` načte Leaflet až `map.js`, když se návštěvník přiblíží k mapě. Vlastní skript tam nemůže počítat s tím, že `L` už existuje. `scroll_wheel_zoom` jde nastavit zvlášť pro `detail`, `list` a `full`, jedna hodnota platí jako dřív.
+- krizky-map: dlaždice OpenStreetMap se berou z `tile.openstreetmap.org` bez subdomén.
 - krizky-filters: JSON stránky v adresáři je v `jsons/<cesta>/index-filter.json`. Poslední stav filtrů je i ve `window.krizkyFilters.lastUpdate`.
 - krizky-photos: `build photos` se zastaví, když je seznam z Drive prázdný nebo by smazal víc než desetinu fotek (hranice je vždy mezi 5 a 20). `fetch photos` skončí chybou místo toho, aby dobrý seznam přepsal prázdným.
 
@@ -68,7 +72,8 @@ krizky-json se neměnil.
 
 - `scripts/verify` končí ve všech větvích s exit 0. Nové testy oprav na předchozím kódu padají.
 - Obsah všech 644 míst odpovídá ostrému webu.
-- Opravy core, mapy a filtrů nemění HTML ani data Valašského nebe. Oprava fotek přidala tři dosud skryté fotky.
+- Opravy core, mapy a filtrů z revize nemění HTML ani data Valašského nebe. Oprava fotek přidala tři dosud skryté fotky.
+- Karta z filtru vybere v Chrome stejný soubor fotky jako karta z šablony, nejvýš 5 z 644 míst se liší.
 - Zkušební web hotelů s cizími jmény sloupců a adresami v adresářích funguje v prohlížeči včetně mapy a filtrů.
 - Zápis databáze: ani po desítkách násilných ukončení nezůstala poškozená nebo napůl zapsaná.
 - `krizky init` z hotového balíčku projde `validate` i `build site` bez `.env`, Google účtu, pandocu a cjpegu.
@@ -76,7 +81,7 @@ krizky-json se neměnil.
 ## Neověřeno
 
 - Běh workflow na GitHubu a skutečné nahrávání na R2.
-- Skutečný telefon a tablet, Safari, Firefox a čtečka obrazovky. Testovalo se v Chrome.
+- Skutečný telefon a tablet, Safari, Firefox a čtečka obrazovky. Testovalo se v Chrome, chování mapy, lightboxu a nabídek filtrů nehlídají testy.
 - Dotyková vrstva mapy: jednou po klepnutí nezmizela, ve 24 dalších pokusech ano. Příčina se v kódu nenašla. Vrstva se teď odstraňuje dřív, než se zapne ovládání mapy.
 - Pojistka mazání fotek proti skutečnému R2 a Google Drive. Testy i zkouška na kopii dat webu je mají podvržené.
 - CSV uložené skutečným Excelem. Zkoušel se soubor převedený do stejné podoby.

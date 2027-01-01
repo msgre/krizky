@@ -24,7 +24,7 @@ Další akce:
 1. Uživatel pushne šest schválených větví (první dávka v logu) a větve core a pluginů sloučí do `main`. Větev webu zatím ne.
 2. Po pushi core zvednout v krizky-map a krizky-filters požadavek na `krizky>=0.3`. Dřív to nejde, `uv lock` by verzi na GitHubu nenašel.
 3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, v `NASAZENI.md` doplnit k mazání fotek novou pojistku, `scripts/verify`.
-4. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
+4. Sestavit zkušební web pro `https://nova.valasskenebe.cz` a nahrát ho tam. Postup je v `README.md` webu.
 5. Uživatel pushne druhou dávku z logu. Průvodce popisuje pojistku mazání fotek, proto až po krizky-photos.
 6. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
 
@@ -108,7 +108,12 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 
 - [~] Obsah a adresy všech 644 míst odpovídají ostrému webu.
 - [~] Panel filtrů jen s JS (`data-filter-js-only`), mapa a ovládání mapy se bez JS nezobrazí.
-- [ ] Rozdíly proti ostrému webu, o kterých rozhodne uživatel: body z OpenStreetMap na mapě, vzdálenost a počet míst poblíž, pořadí kategorií, barvy shluků, nadpis období, zobrazení literatury.
+- [~] Chování, které se od ostrého webu lišilo omylem: kolečko myši nad mapou, zvýraznění špendlíku, načtení mapy na detailu až při dorolování, velikosti fotek na kartách z filtru, menu a lightbox.
+- [~] Místa poblíž: nejvýš 10 do 1000 m (rozhodnutí uživatele z 1. 1. 2027).
+- [~] Filtr obcí se dvěma úrovněmi, celá obec ukáže i místa ze svých částí (rozhodnutí uživatele z 1. 1. 2027).
+- [~] Našeptávač k hledání v hlavičce.
+- [ ] Rozdíly proti ostrému webu, o kterých rozhodne uživatel: pořadí kategorií, barvy shluků, nadpis období, zobrazení literatury.
+- [ ] Další body na mapě. Body z OpenStreetMap se teď nedoplňují (rozhodnutí uživatele z 1. 1. 2027), uživatel zvažuje data z katastru.
 - [ ] Editor výřezů fotek. Je jen na starém webu, po jeho vypnutí bude potřeba náhrada.
 - [ ] Detail: klik na GPS zkopíruje souřadnice do schránky.
 - [ ] `sitemap.xml` a `robots.txt` (PLAN.md › Nedodělky).
@@ -140,6 +145,7 @@ Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návr
 ### Z review větví z 1. 1. 2027
 
 - krizky-map: po několika rychlých kliknutích na filtry je mapa špatně přiblížená (26 z 33 bodů ve výřezu). Starší chyba. Příčinou je nejspíš `fitBounds` během běžící animace, neověřeno.
+- krizky-filters: když se fotka na kartě z filtru nenačte, zůstane na Valašském nebi vidět ikona rozbitého obrázku. `filters.js` nastaví `hidden`, ale styl webu `img{display:block}` ho přebije. Zároveň se zvětší ikona v odznaku kategorie, to je chyba jen ve stylu webu. Dnes se neprojeví, fotku mají všechna místa.
 - `krizky init`: tabulku ve windows-1250 se znaky mimo češtinu (například „ľ“ nebo „ä“) převod odmítne s návodem, jak ji uložit. Od jiného kódování ji spolehlivě nepozná.
 - krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem místo rady spustit `krizky fetch photos`. Na R2 se přitom nic nezmění.
 - krizky-photos: pojistka hlídá mazání fotek, ne přepis. Jiná složka na Drive se stejnými čísly fotky přepíše bez zastavení.
