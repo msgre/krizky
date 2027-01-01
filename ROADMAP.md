@@ -23,7 +23,7 @@ Další akce:
 
 1. Uživatel pushne šest schválených větví (první dávka v logu) a větve core a pluginů sloučí do `main`. Větev webu zatím ne.
 2. Po pushi core zvednout v krizky-map a krizky-filters požadavek na `krizky>=0.3`. Dřív to nejde, `uv lock` by verzi na GitHubu nenašel.
-3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, `scripts/verify`.
+3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, v `NASAZENI.md` doplnit k mazání fotek novou pojistku, `scripts/verify`.
 4. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
 5. Dokončit průvodce a pushnout druhou dávku z logu.
 6. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
@@ -141,6 +141,8 @@ Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návr
 
 - krizky-map: po několika rychlých kliknutích na filtry je mapa špatně přiblížená (26 z 33 bodů ve výřezu). Starší chyba. Příčinou je nejspíš `fitBounds` během běžící animace, neověřeno.
 - `krizky init`: tabulku ve windows-1250 se znaky mimo češtinu (například „ľ“ nebo „ä“) převod odmítne s návodem, jak ji uložit. Od jiného kódování ji spolehlivě nepozná.
+- krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem. Na R2 se přitom nic nezmění.
+- krizky-photos: pojistka hlídá jen mazání fotek, hromadné přepsání ne.
 
 ### Z revize obecnosti: rozhodne uživatel
 

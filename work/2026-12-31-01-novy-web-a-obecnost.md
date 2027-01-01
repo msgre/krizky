@@ -19,7 +19,7 @@ První dávka. Každá větev obsahuje všechny předchozí větve svého repozi
 | 2 | krizky-map | `fix/obecnost` (e2b339a) | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy | schváleno |
 | 3 | krizky-filters | `fix/obecnost` (f9e6b3a) | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty | schváleno |
 | 4 | krizky-share | `fix/ciselny-titulek` (714bb9a) | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` | schváleno |
-| 5 | krizky-photos | `fix/klice-fotek` (859196d) | mezery v číslování, textové klíče, výpis přeskočených souborů | schváleno |
+| 5 | krizky-photos | `fix/pojistka-mazani` (a2dc8a9) | mezery v číslování, textové klíče, výpis přeskočených souborů, pojistka proti hromadnému smazání fotek z R2 | schváleno |
 | 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (3b1e210) | celý nový web, pojistky dat, tablet a mobil, postup nasazení. Do `main` zatím neslučovat | schváleno |
 
 Druhá dávka, všechno v krizky a až po první:
@@ -54,6 +54,7 @@ krizky-json se neměnil.
   - krizky-photos: A8, B3 a z B4 výpis přeskočených souborů.
 - Navíc proti revizi: opakovaný převod data nahradí a po chybě nechá databázi, jak byla. Dva převody najednou ani zápis jiného programu už data nepoškodí.
 - Z review navíc: mapa převezme filtr, i když se Leaflet načte až po filtrech, a po zrušení filtru na ní nezůstane špendlík navíc. Oprava prvního potřebuje nové krizky-map i krizky-filters.
+- krizky-photos: prázdný nebo neúplný seznam z Google Drive už nesmaže fotky z R2. Velké mazání se potvrzuje přes `--confirm-delete POČET`, ručně přidané fotky se nemažou nikdy.
 - Nehotové body a rozhodnutí R1 až R7 jsou v zásobníku v [ROADMAP.md](../ROADMAP.md).
 
 ## Změny chování
@@ -61,6 +62,7 @@ krizky-json se neměnil.
 - Core 0.3.0: přehled je v sekci `Migration:` commitu bc27159.
 - krizky-map: mapa stránky v adresáři má data v `maps/<cesta>/index.geojson`. Kdo na takové stránce zadává `src` ručně, musí adresu upravit.
 - krizky-filters: JSON stránky v adresáři je v `jsons/<cesta>/index-filter.json`. Poslední stav filtrů je i ve `window.krizkyFilters.lastUpdate`.
+- krizky-photos: `build photos` se zastaví, když je seznam z Drive prázdný nebo by smazal víc než desetinu fotek (hranice je vždy mezi 5 a 20). `fetch photos` skončí chybou místo toho, aby dobrý seznam přepsal prázdným.
 
 ## Výsledky
 
@@ -76,6 +78,7 @@ krizky-json se neměnil.
 - Běh workflow na GitHubu a skutečné nahrávání na R2.
 - Skutečný telefon a tablet, Safari, Firefox a čtečka obrazovky. Testovalo se v Chrome.
 - Dotyková vrstva mapy: jednou po klepnutí nezmizela, ve 24 dalších pokusech ano. Příčina se v kódu nenašla. Vrstva se teď odstraňuje dřív, než se zapne ovládání mapy.
+- Pojistka mazání fotek proti skutečnému R2 a Google Drive. Testy i zkouška na kopii dat webu je mají podvržené.
 - CSV uložené skutečným Excelem. Zkoušel se soubor převedený do stejné podoby.
 - `krizky init` proti skutečné Google tabulce a instalace přímo z GitHubu.
 - Linux a Windows. Zámek převodu na síťovém disku.
