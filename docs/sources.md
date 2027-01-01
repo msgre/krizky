@@ -57,14 +57,14 @@ Každý klíč odpovídá jedné tabulce v Google Sheets a jedné tabulce v SQLi
 sources:
     tables:
         krizky:
-            id: "1RmjhfrbgASDyyv64nWXZjxEU2wWulE69a7fl3jCp6gI"
-            gid: "1158998617"
+            id: "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+            gid: "0"
             skip_rows: 4
             main: true
             transform: ./transforms/data.sh
         typy:
-            id: "11DFObgY-MwwQI-RP8R4YLG_q69KBuWlKD1FIULovkuI"
-            gid: "280152183"
+            id: "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+            gid: "123456789"
             transform: ./transforms/typy.sh
 ```
 
@@ -94,7 +94,7 @@ Ostatní tabulky (bez `main`) jsou dostupné v šablonách jako `{{ tables.<náz
 sources:
     docs:
         krysi_hlidka:
-            id: "16mXJdjqLMCvf4QAjhD30UE1GD-5Ixk7YisbGJEZLcKk"
+            id: "1ZyXwVuTsRqPoNmLkJiHgFeDcBa"
             transform: ./transforms/krysi_hlidka.sh   # povinné
             output: krysi_hlidka.md                    # povinné
 ```
