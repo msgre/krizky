@@ -4,6 +4,8 @@ Univerzální generátor statických webů z Google Sheets, Google Docs a fotek 
 
 Data se stahují z veřejně sdílených Google dokumentů, transformují bash skripty, ukládají do SQLite a renderují přes Jinja2 šablony. Výstupem jsou statické HTML stránky.
 
+**Začínáte s krizky nebo nejste programátor? Otevřete [průvodce](docs/pruvodce/README.md).** Provede vás od instalace po hotový web. Zbytek téhle stránky je technický přehled.
+
 ## Instalace
 
 ### Systémové závislosti
