@@ -25,7 +25,7 @@ Další akce:
 2. Po pushi core zvednout v krizky-map a krizky-filters požadavek na `krizky>=0.3`. Dřív to nejde, `uv lock` by verzi na GitHubu nenašel.
 3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, v `NASAZENI.md` doplnit k mazání fotek novou pojistku, `scripts/verify`.
 4. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
-5. Dokončit průvodce a pushnout druhou dávku z logu.
+5. Uživatel pushne druhou dávku z logu. Průvodce popisuje pojistku mazání fotek, proto až po krizky-photos.
 6. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
 
 ## Kroky
@@ -124,8 +124,8 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 
 - [~] Revize obecnosti na cizích datech: [reports/2026-12-31-obecnost](reports/2026-12-31-obecnost/revize-obecnosti.md). Tiché chyby v core a adresy v adresářích u mapy a filtrů jsou opravené, zbytek je v zásobníku.
 - [~] `krizky init` vytvoří malý hotový web, který projde `validate` i `build site`. Test této cesty je v `tests/test_scaffold.py`.
-- [~] Průvodce pro neprogramátory (`docs/pruvodce/`): kapitola „Začínáme“.
-- [ ] Průvodce: další kapitoly (tabulky, stránky, mapa, fotky, filtry, potíže) a ukázka na Valašském nebi, včetně workflow pro nasazení.
+- [~] Průvodce pro neprogramátory (`docs/pruvodce/`): kapitoly od „Začínáme“ po potíže, slovníček a ukázka na Valašském nebi.
+- [ ] Průvodce: návod na automatické sestavení a nasazení přes workflow.
 - [ ] Návrh pluginu s hotovými šablonami, kterému stačí data a konfigurace. Nejdřív jen návrh, rozhodne uživatel.
 - [ ] Zásobník níže a nová revize konzistence.
 
@@ -141,8 +141,9 @@ Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návr
 
 - krizky-map: po několika rychlých kliknutích na filtry je mapa špatně přiblížená (26 z 33 bodů ve výřezu). Starší chyba. Příčinou je nejspíš `fitBounds` během běžící animace, neověřeno.
 - `krizky init`: tabulku ve windows-1250 se znaky mimo češtinu (například „ľ“ nebo „ä“) převod odmítne s návodem, jak ji uložit. Od jiného kódování ji spolehlivě nepozná.
-- krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem. Na R2 se přitom nic nezmění.
-- krizky-photos: pojistka hlídá jen mazání fotek, hromadné přepsání ne.
+- krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem místo rady spustit `krizky fetch photos`. Na R2 se přitom nic nezmění.
+- krizky-photos: pojistka hlídá mazání fotek, ne přepis. Jiná složka na Drive se stejnými čísly fotky přepíše bez zastavení.
+- krizky-photos: postupný úbytek projde, když mezi dvěma běhy nezmizí víc fotek, než dovolí hranice (nejvýš 20).
 
 ### Z revize obecnosti: rozhodne uživatel
 

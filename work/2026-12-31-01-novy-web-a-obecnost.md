@@ -28,7 +28,7 @@ Druhá dávka, všechno v krizky a až po první:
 |---|---|---|---|---|
 | 1 | `fix/zamek-prevodu` (68359a5) | `fix/tiche-chyby` | jen jeden převod najednou, zápis jiného programu se neztratí | schváleno |
 | 2 | `feat/init-ukazka` (f0296c8) | `fix/tiche-chyby` | `krizky init` vytvoří hotový web, přečte i CSV z českého Excelu | schváleno |
-| 3 | `docs/pruvodce` | `feat/init-ukazka` | průvodce pro neprogramátory | rozpracováno |
+| 3 | `docs/pruvodce` (d59a3df), až po `fix/pojistka-mazani` v krizky-photos | `feat/init-ukazka` | průvodce pro neprogramátory, ukázka nabízí i krizky-json | schváleno |
 | 4 | `docs/roadmapa-2027-01` | `main` | tenhle log, revize a roadmapa | čeká |
 
 krizky-json se neměnil.
