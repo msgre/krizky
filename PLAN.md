@@ -602,7 +602,7 @@ krizky fetch sources --transform  # stahne a spusti transform skripty
 krizky fetch photos             # stahne metadata o fotkach z GDrive a Cloudflare
 
 krizky validate                 # overi config (schema, main: true, cesty ke skriptum)
-krizky init                     # vytvori kostru noveho projektu
+krizky init                     # vytvori maly hotovy web s ukazkovymi daty
 ```
 
 Flagy pro `build site` a `build photos`:

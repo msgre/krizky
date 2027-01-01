@@ -172,7 +172,9 @@ Bash ale skript po chybě uprostřed sám nezastaví a vrátí výsledek posledn
 
 ## Poziční parametry transform skriptu
 
-Každý bash skript dostane 5 pozičních parametrů:
+Skript může být v bashi i v jiném jazyce, musí být spustitelný. Příklad v Pythonu, který hlásí chyby s číslem řádku tabulky, vytvoří `krizky init` v `transforms/tabulka.py`.
+
+Každý skript dostane 5 pozičních parametrů:
 
 ```bash
 SOURCE_PATH=$1    # cesta ke zdrojovému souboru (CSV nebo DOCX)
