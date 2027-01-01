@@ -2,13 +2,14 @@
 
 import importlib.metadata
 import logging
+import tempfile
 import traceback
 from pathlib import Path
 from types import TracebackType
 
 import click
 
-from krizky.config import ConfigError, load_config, validate_config
+from krizky.config import ConfigError, load_config, missing_env_vars, validate_config
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -39,7 +40,8 @@ sources:
             skip_rows: 3
             # Exactly one table must be marked as the main dataset.
             main: true
-            # Optional bash script that transforms the raw CSV into the DB.
+            # Bash script that transforms the raw CSV into the DB. Leave out both id and
+            # transform for a table that is already in the database.
             transform: ./transforms/data.sh
 
         snippets:
@@ -82,7 +84,7 @@ sources:
               quality: 80
             - format: jpg
               mime: image/jpeg
-              optimalizator: cjpeg
+              optimizer: cjpeg
               quality: 80
         sizes:
             - name: micro
@@ -188,7 +190,21 @@ def _format_error_line(exc: BaseException, plugin: str | None) -> str:
     return f"ERROR: {prefix}{type(exc).__name__}: {exc}"
 
 
-@click.group()
+class _KrizkyGroup(click.Group):
+    """Root group that reports ConfigError from any command, plugin ones included.
+
+    A missing environment variable is found only when a command reads the value.
+    """
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except ConfigError as exc:
+            click.echo(click.style(f"ERROR: {exc.message}", fg="red"))
+            raise SystemExit(1) from None
+
+
+@click.group(cls=_KrizkyGroup)
 @click.option(
     "--config",
     default="config.yaml",
@@ -222,6 +238,14 @@ def validate(ctx: click.Context) -> None:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None
 
+    if missing := missing_env_vars(config):
+        click.echo(
+            click.style(
+                f"WARNING: Environment variables not set: {', '.join(missing)}. "
+                "Commands that need them will fail.",
+                fg="yellow",
+            )
+        )
     click.echo(click.style("OK: Configuration is valid.", fg="green"))
 
 
@@ -312,25 +336,50 @@ def fetch_sources(ctx: click.Context, transform: bool) -> None:
 
 
 @cli.group(invoke_without_command=True)
-@click.option(
-    "--force", is_flag=True, default=False, help="Skip change detection, force full rebuild."
-)
-@click.option(
-    "--dry-run", is_flag=True, default=False, help="Show what would happen without doing it."
-)
 @click.pass_context
-def build(ctx: click.Context, force: bool, dry_run: bool) -> None:
-    """Build the site (complete build)."""
+def build(ctx: click.Context) -> None:
+    """Build the site or photos, see the subcommands."""
     if ctx.invoked_subcommand is None:
-        click.echo("not implemented")
+        click.echo(
+            click.style(
+                "ERROR: 'krizky build' without a subcommand is not available. "
+                "Run 'krizky build photos' (if you use krizky-photos) and 'krizky build site'.",
+                fg="red",
+            )
+        )
+        raise SystemExit(1)
+
+
+def _dry_run_site(config: dict, config_dir: Path) -> None:
+    """Build the site into a temporary directory and report how many files it has."""
+    from krizky.site import build_site as _build_site
+
+    output_dir = (config_dir / config["site"]["output"]).resolve()
+    with tempfile.TemporaryDirectory(prefix="krizky-") as tmp:
+        _build_site(config, config_dir=config_dir, output_dir=Path(tmp))
+        files = [p.relative_to(tmp) for p in Path(tmp).rglob("*") if p.is_file()]
+    new = sum(not (output_dir / f).exists() for f in files)
+    click.echo(
+        click.style(
+            f"OK: Dry run, nothing written. The build would write {len(files)} files "
+            f"to {output_dir}, {new} of them new.",
+            fg="green",
+        )
+    )
 
 
 @build.command("site")
 @click.option(
-    "--force", is_flag=True, default=False, help="Skip change detection, force full rebuild."
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Has no effect, the site is always rebuilt in full.",
 )
 @click.option(
-    "--dry-run", is_flag=True, default=False, help="Show what would happen without doing it."
+    "--dry-run",
+    is_flag=True,
+    default=False,
+    help="Build into a temporary directory and report the result, keep the output as it is.",
 )
 @click.option(
     "--verbose",
@@ -372,8 +421,13 @@ def build_site(ctx: click.Context, force: bool, dry_run: bool, verbose: bool) ->
 
     try:
         click.echo("Building site...")
-        _build_site(config, config_dir=Path(config_path).parent)
-        click.echo(click.style("OK: Site built successfully.", fg="green"))
+        if dry_run:
+            _dry_run_site(config, Path(config_path).parent)
+        else:
+            _build_site(config, config_dir=Path(config_path).parent)
+            click.echo(click.style("OK: Site built successfully.", fg="green"))
+    except ConfigError:
+        raise
     except SiteError as exc:
         click.echo(click.style(f"ERROR: {exc}", fg="red"))
         raise SystemExit(1) from None

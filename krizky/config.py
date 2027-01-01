@@ -16,35 +16,106 @@ class ConfigError(Exception):
         self.message = message
 
 
+class _MissingEnv:
+    """Placeholder for a config value whose environment variable is not set."""
+
+    def __init__(self, var_name: str) -> None:
+        self.var_name = var_name
+
+    def error(self) -> ConfigError:
+        """Return the error to raise when the value is needed."""
+        return ConfigError(
+            f"Environment variable '{self.var_name}' is not set "
+            f"(referenced as '${self.var_name}' in config). "
+            "For a literal dollar sign at the start of a value write '$$'."
+        )
+
+
+class _EnvDict(dict):
+    """Dict that raises ConfigError when a value with a missing variable is read.
+
+    Used only for mappings that directly contain such a value. Testing for a key
+    or iterating over keys is fine, so a command that does not need the value works.
+    """
+
+    def __getitem__(self, key):
+        value = super().__getitem__(key)
+        if isinstance(value, _MissingEnv):
+            raise value.error()
+        return value
+
+    def get(self, key, default=None):
+        if key not in self:
+            return default
+        return self[key]
+
+    def values(self):
+        return [self[key] for key in self]
+
+    def items(self):
+        return [(key, self[key]) for key in self]
+
+    # Without an own __iter__ CPython copies the raw values in dict(d) and {**d}.
+    def __iter__(self):
+        return super().__iter__()
+
+
 def _substitute_env(value: Any) -> Any:
     """Recursively substitute ENV variable references in config values.
 
-    String values starting with '$' are replaced by the corresponding
-    environment variable. Raises ConfigError if the variable is not set.
+    A string starting with '$' is replaced by the environment variable of that name,
+    '$$' at the start stands for a literal '$'
+    and so does a '$' alone. An unset variable in a mapping is
+    reported when the value is read, see _EnvDict.
+
+    Raises:
+        ConfigError: If an unset variable is referenced directly from a list.
     """
     if isinstance(value, str):
-        if value.startswith("$"):
-            var_name = value[1:]
-            env_value = os.environ.get(var_name)
-            if env_value is None:
-                raise ConfigError(
-                    f"Environment variable '{var_name}' is not set "
-                    f"(referenced as '{value}' in config)"
-                )
-            return env_value
+        if value.startswith("$$"):
+            return value[1:]
+        if value.startswith("$") and len(value) > 1:
+            env_value = os.environ.get(value[1:])
+            return _MissingEnv(value[1:]) if env_value is None else env_value
         return value
-    elif isinstance(value, dict):
-        return {k: _substitute_env(v) for k, v in value.items()}
-    elif isinstance(value, list):
-        return [_substitute_env(item) for item in value]
-    else:
-        return value
+    if isinstance(value, dict):
+        result = {k: _substitute_env(v) for k, v in value.items()}
+        missing = any(isinstance(v, _MissingEnv) for v in result.values())
+        return _EnvDict(result) if missing else result
+    if isinstance(value, list):
+        items = [_substitute_env(item) for item in value]
+        for item in items:
+            if isinstance(item, _MissingEnv):
+                raise item.error()
+        return items
+    return value
+
+
+def missing_env_vars(config: Any) -> list[str]:
+    """Return sorted names of unset environment variables referenced in the config.
+
+    Args:
+        config: Configuration dict as returned by load_config().
+    """
+    names: set[str] = set()
+    if isinstance(config, dict):
+        for value in dict.values(config):
+            if isinstance(value, _MissingEnv):
+                names.add(value.var_name)
+            else:
+                names.update(missing_env_vars(value))
+    elif isinstance(config, list):
+        for item in config:
+            names.update(missing_env_vars(item))
+    return sorted(names)
 
 
 def load_config(path: str) -> dict:
     """Load YAML configuration from *path*, substituting ENV variables.
 
     Also loads a .env file from the current working directory if one exists.
+    A variable that is not set does not fail here: ConfigError is raised when
+    something reads the value, so commands work without variables they don't need.
 
     Args:
         path: Path to the YAML configuration file.
@@ -53,8 +124,7 @@ def load_config(path: str) -> dict:
         Parsed and ENV-substituted configuration as a dict.
 
     Raises:
-        ConfigError: If the file cannot be read, is not valid YAML, or an
-            ENV variable referenced in the config is not set.
+        ConfigError: If the file cannot be read or is not valid YAML.
     """
     config_path = Path(path)
 
@@ -84,7 +154,7 @@ def validate_config(config: dict, config_dir: Path | None = None) -> None:
     Checks:
     - Sections 'sources' and 'site' exist.
     - In 'sources.tables' exactly one table has 'main: true'.
-    - Every table has a 'transform' script and the path exists on disk.
+    - Every table with an 'id' has a 'gid' too; a 'transform' script exists on disk.
     - For each 'docs' entry: required attributes 'transform' and 'output' are present.
 
     Args:
@@ -126,11 +196,13 @@ def validate_config(config: dict, config_dir: Path | None = None) -> None:
             f"but found {len(main_tables)}: {', '.join(main_tables)}"
         )
 
-    # Validate transform scripts for tables (required)
+    # 'id' and 'transform' are optional: a table may already be in the database.
     for name, tbl in tables.items():
+        if tbl.get("id") and "gid" not in tbl:
+            raise ConfigError(f"Table '{name}' has 'id' but is missing attribute 'gid'")
         transform = tbl.get("transform")
         if not transform:
-            raise ConfigError(f"Table '{name}' is missing required attribute 'transform'")
+            continue
         script_path = resolve(transform)
         if not script_path.exists():
             raise ConfigError(f"Transform script for table '{name}' does not exist: {script_path}")

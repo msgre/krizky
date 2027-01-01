@@ -9,7 +9,7 @@ from krizky.db import (
     fetch_distinct_tags,
 )
 from krizky.pages.base import RenderContext, fire_after_page_written, resolve_page_site
-from krizky.render import render_config_str, render_paginated
+from krizky.render import render_page_path, render_paginated
 
 
 def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> None:
@@ -38,7 +38,8 @@ def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> Non
             ctx.conn, ctx.main_table, order_by, ordering, cat_col, cat_val, condition, limit
         )
         cat_dict = {"value": cat_val, "slug": cat_slug}
-        path = render_config_str(page_cfg["path"], category=cat_dict, tables=tables)
+        owner = ctx.owner(f"category '{cat_val}'")
+        path = render_page_path(page_cfg["path"], owner, category=cat_dict, tables=tables)
         site_ctx = resolve_page_site(
             ctx.base_ctx["site"], page_cfg, tables=tables, category=cat_dict
         )
@@ -46,7 +47,8 @@ def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> Non
             template,
             filtered,
             path,
-            ctx.output_dir,
+            ctx.writer,
+            owner,
             ctx.paginate_by,
             {
                 **ctx.base_ctx,

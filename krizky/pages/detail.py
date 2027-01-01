@@ -4,7 +4,13 @@ import jinja2
 
 from krizky.db import fetch_records
 from krizky.pages.base import RenderContext, fire_after_page_written, resolve_page_site
-from krizky.render import render_config_str
+from krizky.render import render_page_path
+
+
+def _describe(record: dict) -> str:
+    """Return the first three filled columns, enough to find the record in the data."""
+    filled = [(k, str(v)) for k, v in record.items() if v is not None and str(v).strip()]
+    return "record " + ", ".join(f"{k}={v[:40]!r}" for k, v in filled[:3])
 
 
 def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> None:
@@ -22,10 +28,10 @@ def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> Non
     )
     tables = ctx.base_ctx["tables"]
     for record in records:
-        path = render_config_str(page_cfg["path"], record=record, tables=tables)
-        out = ctx.output_dir / path.lstrip("/")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
+        owner = ctx.owner(_describe(record))
+        path = render_page_path(page_cfg["path"], owner, record=record, tables=tables)
+        ctx.writer.write(
+            path,
             template.render(
                 **{
                     **ctx.base_ctx,
@@ -38,6 +44,6 @@ def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> Non
                 head_injections=ctx.head_injections,
                 body_end_injections=ctx.body_end_injections,
             ),
-            encoding="utf-8",
+            owner,
         )
         fire_after_page_written(ctx, page_cfg, path, [dict(record)])

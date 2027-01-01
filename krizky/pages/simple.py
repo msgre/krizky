@@ -26,7 +26,8 @@ def render(page_cfg: dict, template: jinja2.Template, ctx: RenderContext) -> Non
         template,
         records,
         page_cfg["path"],
-        ctx.output_dir,
+        ctx.writer,
+        ctx.owner(),
         ctx.paginate_by,
         {
             **ctx.base_ctx,

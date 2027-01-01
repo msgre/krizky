@@ -594,7 +594,6 @@ Nastroj se jmenuje `krizky`. Vsechny prikazy prijimaji globalni flag `--config <
 (default: `config.yaml`).
 
 ```
-krizky build                    # kompletni build
 krizky build photos             # pouze fotky
 krizky build site               # pouze HTML stranky (pouzije existujici DB)
 
@@ -606,11 +605,14 @@ krizky validate                 # overi config (schema, main: true, cesty ke skr
 krizky init                     # vytvori kostru noveho projektu
 ```
 
-Flagy pro `build` prikazy:
-- `--force` — preskoci detekci zmen, vynutí plny rebuild
+Flagy pro `build site` a `build photos`:
+- `--force` — u fotek preskoci detekci zmen; web se sestavuje vzdy cely
 - `--dry-run` — ukaze co by se stalo, nic neprovede
 
-### Logika kompletniho buildu (`krizky build`)
+### Kompletni build (zatim neexistuje)
+
+Samotne `krizky build` skonci chybou a odkaze na `build photos` a `build site`.
+Puvodni navrh, jak by kompletni build mel fungovat:
 
 1. Stahni metadata fotek z GDrive a Cloudflare
 2. Stahni tabulky a dokumenty z Google

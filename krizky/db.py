@@ -32,12 +32,26 @@ def parse_row(row: dict) -> dict:
     return {k: _try_json(v.strip() if isinstance(v, str) else v) for k, v in row.items()}
 
 
-def _order_by_clause(order_by: str, ordering: str) -> str:
+def _has_rowid(conn: sqlite3.Connection, table: str) -> bool:
+    """Return False for views and WITHOUT ROWID tables."""
+    try:
+        conn.execute(f"SELECT rowid FROM [{table}] LIMIT 0")
+    except sqlite3.OperationalError as exc:
+        if "no such column: rowid" in str(exc):
+            return False
+        raise
+    return True
+
+
+def _order_by_clause(conn: sqlite3.Connection, table: str, order_by: str, ordering: str) -> str:
     """Return a SQL ORDER BY clause fragment.
 
     If *order_by* contains a comma or a space it is used verbatim (multi-column
     or direction-qualified expression). Otherwise *ordering* is appended.
+    Ordering by rowid is left out for tables and views that don't have one.
     """
+    if order_by.strip().lower() == DEFAULT_ORDER_BY and not _has_rowid(conn, table):
+        return ""
     if "," in order_by or " " in order_by.strip():
         return f"ORDER BY {order_by}"
     return f"ORDER BY {order_by} {ordering.upper()}"
@@ -64,7 +78,7 @@ def fetch_records(
     sql = f"SELECT * FROM [{table}]"
     if condition:
         sql += f" WHERE ({condition})"
-    sql += f" {_order_by_clause(order_by, ordering)}"
+    sql += f" {_order_by_clause(conn, table, order_by, ordering)}"
     if limit:
         sql += f" LIMIT {limit}"
     return [parse_row(dict(r)) for r in conn.execute(sql).fetchall()]
@@ -173,7 +187,7 @@ def fetch_by_category(
     sql = (
         f"SELECT * FROM [{table}]"
         f" WHERE {' AND '.join(where_parts)}"
-        f" {_order_by_clause(order_by, ordering)}"
+        f" {_order_by_clause(conn, table, order_by, ordering)}"
     )
     if limit:
         sql += f" LIMIT {limit}"
@@ -210,7 +224,7 @@ def fetch_by_tag(
     sql = (
         f"SELECT * FROM [{table}]"
         f" WHERE {' AND '.join(where_parts)}"
-        f" {_order_by_clause(order_by, ordering)}"
+        f" {_order_by_clause(conn, table, order_by, ordering)}"
     )
     if limit:
         sql += f" LIMIT {limit}"
@@ -221,16 +235,18 @@ def fetch_table(
     conn: sqlite3.Connection,
     table: str,
     key_col: str | None = None,
+    order_by: str | None = None,
 ) -> list[dict] | dict[str, dict]:
-    """Fetch all rows from *table*, ordered by rowid.
+    """Fetch all rows from *table*.
 
     Args:
         conn: Active SQLite connection.
         table: Table name.
         key_col: When provided, returns a dict keyed by this column's values
             instead of a plain list.
+        order_by: Column or SQL expression to sort by (default: rowid, if there is one).
     """
-    rows = fetch_records(conn, table)
+    rows = fetch_records(conn, table, order_by or DEFAULT_ORDER_BY)
     if key_col:
         return {row[key_col]: row for row in rows}
     return rows
