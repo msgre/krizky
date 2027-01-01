@@ -21,10 +21,12 @@ Web je hlavní měřítko toho, co se ve frameworku ladí. Rozhodnutí, co do fr
 
 Další akce:
 
-1. Uživatel pushne větve core a pluginů a sloučí je do `main`. Pořadí je v logu.
-2. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, `scripts/verify`.
-3. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
-4. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
+1. Uživatel pushne šest schválených větví (první dávka v logu) a větve core a pluginů sloučí do `main`. Větev webu zatím ne.
+2. Po pushi core zvednout v krizky-map a krizky-filters požadavek na `krizky>=0.3`. Dřív to nejde, `uv lock` by verzi na GitHubu nenašel.
+3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, `scripts/verify`.
+4. Sestavit zkušební web a nahrát ho na zkušební adresu. Postup je v `README.md` webu.
+5. Dokončit průvodce a pushnout druhou dávku z logu.
+6. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
 
 ## Kroky
 
@@ -135,6 +137,11 @@ Bereme jen to, co blokuje některý krok výše. Novou revizi konzistence poušt
 
 Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návrhy v `proposals/` a guidelines k revizi.
 
+### Z review větví z 1. 1. 2027
+
+- krizky-map: po několika rychlých kliknutích na filtry je mapa špatně přiblížená (26 z 33 bodů ve výřezu). Starší chyba. Příčinou je nejspíš `fitBounds` během běžící animace, neověřeno.
+- `krizky init`: tabulku ve windows-1250 se znaky mimo češtinu (například „ľ“ nebo „ä“) převod odmítne s návodem, jak ji uložit. Od jiného kódování ji spolehlivě nepozná.
+
 ### Z revize obecnosti: rozhodne uživatel
 
 Podrobnosti a doporučení jsou v [revizi](reports/2026-12-31-obecnost/revize-obecnosti.md), část D.
@@ -149,7 +156,7 @@ Podrobnosti a doporučení jsou v [revizi](reports/2026-12-31-obecnost/revize-ob
 
 ### Z revize obecnosti: ostatní nehotové body
 
-- Core: proměnné `page_url` a `list_url` v šabloně (B8). Čeká na ně i adresa filtrů na stránkách kategorií (A13).
+- Core: proměnné `page_url` a `list_url` v šabloně, tedy i adresa výpisu bez čísla stránky pro mapu a canonical (B8). Čeká na ně i adresa filtrů na stránkách kategorií (A13).
 - Core: srozumitelná chyba, když chybí sloupec `_slug` (B6), kontrola práva ke spuštění skriptu ve `validate` (B11), `skip_rows` podle řádků CSV (B12), vypnutí převodu textu na JSON (A10).
 - krizky-filters: slugy více hodnot zapsané jako seznam (A14).
 - krizky-photos: vzor názvu souboru v konfiguraci (B4). Přeskočené soubory se už vypisují.

@@ -9,24 +9,27 @@ Pracovaly tři session: koordinátor, implementátor a reviewer. Swarm se nepou�
 
 ## Větve
 
-Stav k 1. 1. 2027. Pushuje uživatel, v pořadí tabulky. Každá větev obsahuje i předchozí větve svého repozitáře, pokud není uvedeno jinak.
+Stav k 1. 1. 2027. Na GitHubu z toho zatím není nic, pushuje uživatel v pořadí tabulek.
+
+První dávka. Každá větev obsahuje všechny předchozí větve svého repozitáře, starší není potřeba pushovat zvlášť.
 
 | Pořadí | Repozitář | Větev | Obsah | Review |
 |---|---|---|---|---|
-| 1 | krizky-share | `fix/og-site-name` (c9c8dc9) | `og:site_name` s vykresleným titulkem | schváleno |
-| 1 | krizky-map | `feat/map-focus-a-dotyk` (4984841) | mapa na dalších stránkách výpisu, odkaz na místo ve velké mapě, dotyková vrstva | schváleno |
-| 1 | valasske_nebe_ng | `web/dorovnani` (b1f181b) | celý nový web, zatím neslučovat do `main` | schváleno |
-| 2 | krizky | `fix/transformace-a-promenne` (36179e8) | proměnné až při použití, převod nad kopií databáze | schváleno |
-| 2 | krizky | `fix/tiche-chyby` (bc27159) | tiché chyby při sestavení, verze 0.3.0 | čeká |
-| 2 | krizky-map | `fix/obecnost` (387539f) | adresáře, odkaz na detail, jména sloupců | čeká |
-| 2 | krizky-filters | `fix/obecnost` (0c70cc2) | adresáře, podmínka stránky v nabídce i počtech | čeká |
-| 2 | krizky-share | `fix/ciselny-titulek` (714bb9a) | číselný a prázdný `site.title` | čeká |
-| 2 | krizky-photos | `fix/klice-fotek` (859196d) | mezery v číslování, textové klíče, výpis přeskočených souborů | čeká |
-| 2 | valasske_nebe_ng | `web/nalezy-nasazeni` (87ae889) | pojistky dat, tablet a mobil, doplněný postup nasazení | čeká |
-| 3 | krizky | `fix/zamek-prevodu` (ae7c364) | jen jeden převod najednou, zápis jiného programu se neztratí | čeká |
-| 3 | krizky | `feat/init-ukazka` (79553b8), nezávislá na `fix/zamek-prevodu` | `krizky init` vytvoří hotový web | čeká |
-| 3 | krizky | `docs/pruvodce` z `main` | průvodce pro neprogramátory, zatím kapitola „Začínáme“ | rozpracováno |
-| 3 | krizky | `docs/roadmapa-2027-01` z `main` | tenhle log, revize a roadmapa | čeká |
+| 1 | krizky | `fix/tiche-chyby` (bc27159) | proměnné až při použití, převod nad kopií databáze, tiché chyby při sestavení, verze 0.3.0 | schváleno |
+| 2 | krizky-map | `fix/obecnost` (e2b339a) | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy | schváleno |
+| 3 | krizky-filters | `fix/obecnost` (f9e6b3a) | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty | schváleno |
+| 4 | krizky-share | `fix/ciselny-titulek` (714bb9a) | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` | schváleno |
+| 5 | krizky-photos | `fix/klice-fotek` (859196d) | mezery v číslování, textové klíče, výpis přeskočených souborů | schváleno |
+| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (3b1e210) | celý nový web, pojistky dat, tablet a mobil, postup nasazení. Do `main` zatím neslučovat | schváleno |
+
+Druhá dávka, všechno v krizky a až po první:
+
+| Pořadí | Větev | Vychází z | Obsah | Review |
+|---|---|---|---|---|
+| 1 | `fix/zamek-prevodu` (68359a5) | `fix/tiche-chyby` | jen jeden převod najednou, zápis jiného programu se neztratí | schváleno |
+| 2 | `feat/init-ukazka` (f0296c8) | `fix/tiche-chyby` | `krizky init` vytvoří hotový web, přečte i CSV z českého Excelu | schváleno |
+| 3 | `docs/pruvodce` | `feat/init-ukazka` | průvodce pro neprogramátory | rozpracováno |
+| 4 | `docs/roadmapa-2027-01` | `main` | tenhle log, revize a roadmapa | čeká |
 
 krizky-json se neměnil.
 
@@ -50,13 +53,14 @@ krizky-json se neměnil.
   - krizky-filters: A4, A12 a část A2,
   - krizky-photos: A8, B3 a z B4 výpis přeskočených souborů.
 - Navíc proti revizi: opakovaný převod data nahradí a po chybě nechá databázi, jak byla. Dva převody najednou ani zápis jiného programu už data nepoškodí.
+- Z review navíc: mapa převezme filtr, i když se Leaflet načte až po filtrech, a po zrušení filtru na ní nezůstane špendlík navíc. Oprava prvního potřebuje nové krizky-map i krizky-filters.
 - Nehotové body a rozhodnutí R1 až R7 jsou v zásobníku v [ROADMAP.md](../ROADMAP.md).
 
 ## Změny chování
 
 - Core 0.3.0: přehled je v sekci `Migration:` commitu bc27159.
 - krizky-map: mapa stránky v adresáři má data v `maps/<cesta>/index.geojson`. Kdo na takové stránce zadává `src` ručně, musí adresu upravit.
-- krizky-filters: JSON stránky v adresáři je v `jsons/<cesta>/index-filter.json`.
+- krizky-filters: JSON stránky v adresáři je v `jsons/<cesta>/index-filter.json`. Poslední stav filtrů je i ve `window.krizkyFilters.lastUpdate`.
 
 ## Výsledky
 
@@ -71,7 +75,8 @@ krizky-json se neměnil.
 
 - Běh workflow na GitHubu a skutečné nahrávání na R2.
 - Skutečný telefon a tablet, Safari, Firefox a čtečka obrazovky. Testovalo se v Chrome.
-- Dotyková vrstva mapy: jednou po klepnutí nezmizela, ve 24 dalších pokusech ano.
+- Dotyková vrstva mapy: jednou po klepnutí nezmizela, ve 24 dalších pokusech ano. Příčina se v kódu nenašla. Vrstva se teď odstraňuje dřív, než se zapne ovládání mapy.
+- CSV uložené skutečným Excelem. Zkoušel se soubor převedený do stejné podoby.
 - `krizky init` proti skutečné Google tabulce a instalace přímo z GitHubu.
 - Linux a Windows. Zámek převodu na síťovém disku.
 
