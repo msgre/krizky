@@ -117,9 +117,28 @@ Příště se zpracují jen nové a změněné fotky. Poprvé se dělají všech
 
 Hlášky `Photo metadata not found` a `Focal points file not found` při sestavení webu jsou jen upozornění. První zmizí po zpracování fotek, druhá se týká ručně nastavených výřezů, které nepotřebujete.
 
+## Mazání fotek
+
+**Co smažete na Disku, zmizí i z webu.** `krizky build photos` odstraní z úložiště fotky, které už ve složce nejsou. Několik fotek smaže bez ptaní. Když jich je podezřele moc, zastaví se a nic nezmění:
+
+```
+ERROR: 40 of 100 photos would be deleted from R2 because they are not in the list from Google Drive
+```
+
+„Podezřele moc“ je víc než desetina všech fotek. U malých sbírek projde bez potvrzení vždy aspoň 5 fotek, u velkých nejvýš 20.
+
+Nejdřív se podívejte do složky na Disku, jestli v ní fotky opravdu chybí. Mohl je někdo přesunout nebo přejmenovat. Až bude složka v pořádku, spusťte znovu `uv run krizky fetch photos`.
+
+Pokud fotky smazat chcete, potvrďte to počtem z hlášky:
+
+```bash
+uv run krizky build photos --confirm-delete 40
+```
+
+Když je složka úplně prázdná nebo do ní servisní účet nevidí, krizky nesmaže nic a potvrdit to nejde.
+
 ## Na co si dát pozor
 
-- **Co smažete na Disku, zmizí i z webu.** `krizky build photos` odstraní z úložiště fotky, které už ve složce nejsou. Proto nejdřív spusťte zkoušku s `--dry-run`. Když by chtěl smazat všechny, nepokračujte. Nejspíš servisní účet ztratil přístup ke složce.
 - **Složku `sources/photos` nemažte.** Krizky si v ní pamatuje, které fotky už jsou nahrané. Bez ní by na webu žádné nebyly, dokud by se všechny nezpracovaly znovu.
 - **Mějte souhlas** autorů fotek i lidí, kteří jsou na nich.
 

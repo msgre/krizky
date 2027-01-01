@@ -38,6 +38,14 @@ Najde překlepy v `config.yaml`. Chyby v šablonách a v datech se ukážou až 
 | `Another 'krizky fetch sources' is already running` | Stahování už běží v jiném okně. Počkejte, až skončí. |
 | `Database not found` | Chybí připravená data. Spusťte `uv run krizky fetch sources --transform`. |
 
+## Fotky
+
+| Co vidíte | Co s tím |
+|---|---|
+| `Cannot read the Google service account key` | Krizky nenašlo soubor s klíčem od Googlu. Zkontrolujte cestu u `GDRIVE_ACCOUNT_KEY` v souboru `.env`. |
+| `No photos found in the Google Drive folder` | Nesedí `folder_id`, složka není nasdílená servisnímu účtu, nebo v ní nejsou fotky pojmenované číslem. |
+| `photos would be deleted from R2` | Na Disku chybí podezřele moc fotek. Nic se nesmazalo, další postup je v části [Mazání fotek](fotky.md#mazání-fotek). |
+
 ## Sestavení
 
 | Co vidíte | Co s tím |
