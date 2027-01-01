@@ -112,7 +112,7 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 - [~] Místa poblíž: nejvýš 10 do 1000 m (rozhodnutí uživatele z 1. 1. 2027).
 - [~] Filtr obcí se dvěma úrovněmi, celá obec ukáže i místa ze svých částí (rozhodnutí uživatele z 1. 1. 2027).
 - [~] Našeptávač k hledání v hlavičce.
-- [ ] Rozdíly proti ostrému webu, o kterých rozhodne uživatel: pořadí kategorií, barvy shluků, nadpis období, zobrazení literatury.
+- [~] Vzhled (rozhodnutí uživatele z 1. 1. 2027): kategorie a období všude v pořadí řádků tabulky, shluky na mapě jednou barvou, nadpis „Období X“, literatura na detailu místa.
 - [ ] Další body na mapě. Body z OpenStreetMap se teď nedoplňují (rozhodnutí uživatele z 1. 1. 2027), uživatel zvažuje data z katastru.
 - [ ] Editor výřezů fotek. Je jen na starém webu, po jeho vypnutí bude potřeba náhrada.
 - [ ] Detail: klik na GPS zkopíruje souřadnice do schránky.
@@ -145,7 +145,7 @@ Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návr
 ### Z review větví z 1. 1. 2027
 
 - krizky-map: po několika rychlých kliknutích na filtry je mapa špatně přiblížená (26 z 33 bodů ve výřezu). Starší chyba. Příčinou je nejspíš `fitBounds` během běžící animace, neověřeno.
-- krizky-filters: když se fotka na kartě z filtru nenačte, zůstane na Valašském nebi vidět ikona rozbitého obrázku. `filters.js` nastaví `hidden`, ale styl webu `img{display:block}` ho přebije. Zároveň se zvětší ikona v odznaku kategorie, to je chyba jen ve stylu webu. Dnes se neprojeví, fotku mají všechna místa.
+- krizky-filters: když se fotka na kartě z filtru nenačte, `filters.js` jí nastaví `hidden`. Web se stylem `img{display:block}` ho přebije a zůstane vidět ikona rozbitého obrázku. Valašské nebe to má opravené ve svém stylu, jinému webu by to měl vyřešit plugin nebo aspoň zmínit `docs/card-template.md`.
 - `krizky init`: tabulku ve windows-1250 se znaky mimo češtinu (například „ľ“ nebo „ä“) převod odmítne s návodem, jak ji uložit. Od jiného kódování ji spolehlivě nepozná.
 - krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem místo rady spustit `krizky fetch photos`. Na R2 se přitom nic nezmění.
 - krizky-photos: pojistka hlídá mazání fotek, ne přepis. Jiná složka na Drive se stejnými čísly fotky přepíše bez zastavení.

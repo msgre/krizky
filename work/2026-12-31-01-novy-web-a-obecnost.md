@@ -20,7 +20,7 @@ První dávka. Každá větev obsahuje všechny předchozí větve svého repozi
 | 3 | krizky-filters | `fix/fotky-v-kartach` (baf7833), obsahuje `fix/obecnost` | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty, varianty fotek na kartách (`data-photo-srcset`) | schváleno |
 | 4 | krizky-share | `fix/ciselny-titulek` (714bb9a) | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` | schváleno |
 | 5 | krizky-photos | `fix/pojistka-mazani` (a2dc8a9) | mezery v číslování, textové klíče, výpis přeskočených souborů, pojistka proti hromadnému smazání fotek z R2 | schváleno |
-| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (c2fd588) | celý nový web, pojistky dat, tablet a mobil, postup nasazení, místa poblíž, filtr obcí, našeptávač, odchylky od ostrého webu. Do `main` zatím neslučovat | schváleno |
+| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (e9fdc1e) | celý nový web, pojistky dat, tablet a mobil, postup nasazení, místa poblíž, filtr obcí, našeptávač, odchylky od ostrého webu, vzhled podle rozhodnutí uživatele. Do `main` zatím neslučovat | do c2fd588 schváleno, zbytek čeká |
 
 Druhá dávka, všechno v krizky a až po první:
 
