@@ -112,7 +112,7 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 - [~] Místa poblíž: nejvýš 10 do 1000 m (rozhodnutí uživatele z 1. 1. 2027).
 - [~] Filtr obcí se dvěma úrovněmi, celá obec ukáže i místa ze svých částí (rozhodnutí uživatele z 1. 1. 2027).
 - [~] Našeptávač k hledání v hlavičce.
-- [~] Vzhled (rozhodnutí uživatele z 1. 1. 2027): kategorie a období všude v pořadí řádků tabulky, shluky na mapě jednou barvou, nadpis „Období X“, literatura na detailu místa.
+- [~] Vzhled (rozhodnutí uživatele z 1. 1. 2027): kategorie a období všude v pořadí řádků tabulky, shluky na mapě jednou barvou, nadpis „Období X“, literatura na detailu místa, tlačítko „Prohlédnout mapu“ vyplněné červeně.
 - [ ] Další body na mapě. Body z OpenStreetMap se teď nedoplňují (rozhodnutí uživatele z 1. 1. 2027), uživatel zvažuje data z katastru.
 - [ ] Editor výřezů fotek. Je jen na starém webu, po jeho vypnutí bude potřeba náhrada.
 - [ ] Detail: klik na GPS zkopíruje souřadnice do schránky.
