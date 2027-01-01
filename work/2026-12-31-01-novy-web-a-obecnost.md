@@ -5,31 +5,37 @@
 1. Dostat novou verzi valasskenebe.cz na aktuální core a pluginy, dorovnat ji s ostrým webem a připravit nasazení.
 2. Zjistit, kde krizky počítá s konkrétním tvarem dat nebo způsobem práce, a opravit, co nevyžaduje rozhodnutí uživatele.
 
-Pracovaly tři session: koordinátor, implementátor a reviewer. Swarm se nepoužil. Nic se nepushovalo, všechno je v lokálních větvích.
+Pracovaly tři session: koordinátor, implementátor a reviewer. Swarm se nepoužil. Pushoval a slučoval jen uživatel.
 
 ## Větve
 
-Stav k 1. 1. 2027. Na GitHubu z toho zatím není nic, pushuje uživatel v pořadí tabulek.
+Stav k 1. 1. 2027 večer.
 
-První dávka. Každá větev obsahuje všechny předchozí větve svého repozitáře, starší není potřeba pushovat zvlášť.
+### Sloučené do `main`
 
-| Pořadí | Repozitář | Větev | Obsah | Review |
-|---|---|---|---|---|
-| 1 | krizky | `fix/tiche-chyby` (bc27159) | proměnné až při použití, převod nad kopií databáze, tiché chyby při sestavení, verze 0.3.0 | schváleno |
-| 2 | krizky-map | `fix/chovani-mapy` (d33a9a2), obsahuje `fix/obecnost` | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy, kolečko podle druhu mapy, mapa na detailu až při dorolování, zvýraznění špendlíku, odkaz na licenci a adresa dlaždic podle pravidel OpenStreetMap | schváleno |
-| 3 | krizky-filters | `fix/fotky-v-kartach` (baf7833), obsahuje `fix/obecnost` | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty, varianty fotek na kartách (`data-photo-srcset`) | schváleno |
-| 4 | krizky-share | `fix/ciselny-titulek` (714bb9a) | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` | schváleno |
-| 5 | krizky-photos | `fix/pojistka-mazani` (a2dc8a9) | mezery v číslování, textové klíče, výpis přeskočených souborů, pojistka proti hromadnému smazání fotek z R2 | schváleno |
-| 6 | valasske_nebe_ng | `web/nalezy-nasazeni` (ae052e8) | celý nový web, pojistky dat, tablet a mobil, postup nasazení, místa poblíž, filtr obcí, našeptávač, odchylky od ostrého webu, vzhled podle rozhodnutí uživatele. Do `main` zatím neslučovat | do e9fdc1e schváleno, zbytek čeká |
+Všechny prošly review. Vedle hashe větve je commit, kterým je `main` obsahuje.
 
-Druhá dávka, všechno v krizky a až po první:
+| Repozitář | Větev | `main` | Obsah |
+|---|---|---|---|
+| krizky | `fix/tiche-chyby` (bc27159) | 590e7ee | proměnné až při použití, převod nad kopií databáze, tiché chyby při sestavení, verze 0.3.0 |
+| krizky | `fix/zamek-prevodu` (68359a5) | e47b9a1 | jen jeden převod najednou, zápis jiného programu se neztratí |
+| krizky | `docs/pruvodce` (d59a3df), obsahuje `feat/init-ukazka` (f0296c8) | 9acc360 | průvodce pro neprogramátory, ukázka nabízí i krizky-json. `krizky init` vytvoří hotový web, přečte i CSV z českého Excelu |
+| krizky-map | `fix/chovani-mapy` (d33a9a2), obsahuje `fix/obecnost` | 6deb8af | mapa na dalších stránkách výpisu, dotyková vrstva, adresáře, odkaz na detail, jména sloupců, filtr použitý před spuštěním mapy, kolečko podle druhu mapy, mapa na detailu až při dorolování, zvýraznění špendlíku, odkaz na licenci a adresa dlaždic podle pravidel OpenStreetMap |
+| krizky-filters | `fix/fotky-v-kartach` (baf7833), obsahuje `fix/obecnost` | 0a47018 | adresáře, podmínka stránky v nabídce i počtech, poslední stav filtrů pro později spuštěné skripty, varianty fotek na kartách (`data-photo-srcset`) |
+| krizky-share | `fix/ciselny-titulek` (714bb9a) | a758977 | `og:site_name` s vykresleným titulkem, číselný a prázdný `site.title` |
+| krizky-photos | `fix/pojistka-mazani` (a2dc8a9) | 6e53072 | mezery v číslování, textové klíče, výpis přeskočených souborů, pojistka proti hromadnému smazání fotek z R2 |
 
-| Pořadí | Větev | Vychází z | Obsah | Review |
-|---|---|---|---|---|
-| 1 | `fix/zamek-prevodu` (68359a5) | `fix/tiche-chyby` | jen jeden převod najednou, zápis jiného programu se neztratí | schváleno |
-| 2 | `feat/init-ukazka` (f0296c8) | `fix/tiche-chyby` | `krizky init` vytvoří hotový web, přečte i CSV z českého Excelu | schváleno |
-| 3 | `docs/pruvodce` (d59a3df), až po `fix/pojistka-mazani` v krizky-photos | `feat/init-ukazka` | průvodce pro neprogramátory, ukázka nabízí i krizky-json | schváleno |
-| 4 | `docs/roadmapa-2027-01` | `main` | tenhle log, revize a roadmapa | čeká |
+### Čekají na push
+
+Na pořadí nezáleží.
+
+| Repozitář | Větev | Obsah | Review |
+|---|---|---|---|
+| valasske_nebe_ng | `web/nalezy-nasazeni` (42a4078) | celý nový web, pojistky dat, tablet a mobil, postup nasazení, místa poblíž, filtr obcí, našeptávač, odchylky od ostrého webu, vzhled podle rozhodnutí uživatele, krizky a pluginy z GitHubu, `CLAUDE.md`. Do `main` zatím neslučovat | do 7259dc6 schváleno, pak přibyl jen `CLAUDE.md`, který schválil uživatel |
+| krizky | `docs/claude-md-fotky` (bf0a907) | oprava příkladu s fotkami v `CLAUDE.md` | schválil uživatel |
+| krizky | `docs/roadmapa-2027-01` | tenhle log, revize a roadmapa | do 728027f schváleno, zbytek čeká |
+| krizky-map | `chore/krizky-0.3` (d1cc171) | požadavek na `krizky>=0.3` | schváleno |
+| krizky-filters | `chore/krizky-0.3` (5335559) | požadavek na `krizky>=0.3` | schváleno |
 
 krizky-json se neměnil.
 
@@ -38,7 +44,7 @@ krizky-json se neměnil.
 ### Web
 
 - Šablony, CSS a letní změny jsou v gitu, symlinky do core zmizely.
-- Core 0.2.0 a aktuální pluginy, `scripts/verify`, čerstvá data z 31. 12. 2026.
+- Core 0.3.0 a pluginy z `main` na GitHubu, `scripts/verify`, čerstvá data z 31. 12. 2026.
 - Adresy detailů stejné jako na ostrém webu.
 - Hledání v hlavičce, menu kategorií, mapa a filtry použitelné na mobilu.
 - Místa poblíž do 1000 m (nejvýš 10), filtr obcí se dvěma úrovněmi a našeptávač, který hledá v názvech, umístění a číslech řádků.
@@ -72,6 +78,8 @@ krizky-json se neměnil.
 
 - `scripts/verify` končí ve všech větvích s exit 0. Nové testy oprav na předchozím kódu padají.
 - Obsah všech 644 míst odpovídá ostrému webu.
+- Zkušební web běží od 1. 1. 2027 na https://nova.valasskenebe.cz (verze 7259dc6). Nahrané soubory odpovídají místnímu sestavení, hledání, velká mapa a detail fungují v Chrome na šířce 1280 i 390 px.
+- Přechod webu z místních verzí na verze z GitHubu změnil na všech 778 stránkách jen čas aktualizace.
 - Opravy core, mapy a filtrů z revize nemění HTML ani data Valašského nebe. Oprava fotek přidala tři dosud skryté fotky.
 - Karta z filtru vybere v Chrome stejný soubor fotky jako karta z šablony, nejvýš 5 z 644 míst se liší.
 - Zkušební web hotelů s cizími jmény sloupců a adresami v adresářích funguje v prohlížeči včetně mapy a filtrů.

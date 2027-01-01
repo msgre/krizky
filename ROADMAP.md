@@ -17,28 +17,26 @@ Web je hlavní měřítko toho, co se ve frameworku ladí. Rozhodnutí, co do fr
 
 ## Teď
 
-**Kroky 1 až 5 jsou z velké části hotové, ale jen v lokálních větvích.** V `main` na GitHubu z nich zatím nic není. Přehled větví je v logu [2026-12-31-01-novy-web-a-obecnost](work/2026-12-31-01-novy-web-a-obecnost.md).
+**Core 0.3.0 a nové verze pluginů jsou v `main`. Nový web na nich běží a je k vyzkoušení na https://nova.valasskenebe.cz.** Web samotný je zatím v lokální větvi. Podrobnosti jsou v logu [2026-12-31-01-novy-web-a-obecnost](work/2026-12-31-01-novy-web-a-obecnost.md).
 
 Další akce:
 
-1. Uživatel pushne šest schválených větví (první dávka v logu) a větve core a pluginů sloučí do `main`. Větev webu zatím ne.
-2. Po pushi core zvednout v krizky-map a krizky-filters požadavek na `krizky>=0.3`. Dřív to nejde, `uv lock` by verzi na GitHubu nenašel.
-3. Ve `valasske_nebe_ng`: `uv lock --upgrade`, smazat `ZNAMA_VYJIMKA` ve `scripts/build_local.py`, v `NASAZENI.md` doplnit k mazání fotek novou pojistku, `scripts/verify`.
-4. Sestavit zkušební web pro `https://nova.valasskenebe.cz` a nahrát ho tam. Postup je v `README.md` webu.
-5. Uživatel pushne druhou dávku z logu. Průvodce popisuje pojistku mazání fotek, proto až po krizky-photos.
-6. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
+1. Uživatel pushne zbylé větve, seznam je v logu. Větev webu zatím neslučuje do `main`.
+2. Projít zkušební web na skutečném telefonu a tabletu, v Safari a Firefoxu, a opravit, co se najde. Zároveň opravit drobnosti v tabulce.
+3. Uživatel rozhodne, kde poběží ostrý web. Pak krok 6 podle `NASAZENI.md` webu.
+4. Uživatel rozhodne o dalším směru frameworku: body R1 až R7, plugin s hotovými šablonami a nápady v zásobníku.
 
 ## Kroky
 
-Značky u bodů: `[x]` je v `main`, `[~]` je hotové v lokální větvi a čeká na push, `[ ]` chybí.
+Značky u bodů: `[x]` je v `main`, `[~]` je hotové, ale v `main` ještě není, `[ ]` chybí. Body webu s `[~]` jsou ve větvi `web/nalezy-nasazeni` a běží na zkušebním webu.
 
 | # | Krok | Hotovo, když | Stav |
 |---|---|---|---|
-| 1 | Úklid stavu | Web má všechno své v gitu, letní práce je commitnutá, `OVERVIEW.md` a tahle roadmapa sedí | Web čeká na push. Zbývají podklady k designu, `temp/`, `tmp/` a guideline |
-| 2 | Web na core 0.2 | `valasske_nebe_ng` běží na aktuálním core a pluginech, má `scripts/verify` a `CLAUDE.md` a je připravený pro swarm | Čeká na push. Chybí `CLAUDE.md` a příprava pro swarm |
-| 3 | Blockery z revize | Opravené chyby viditelné na webu a dokumentace veřejného API | Chyby na webu čekají na push. Zbývá dokumentace a hranice |
-| 4 | Nasazovací pipeline | Nový web se sám buildí v GitHub Actions a běží na zkušební adrese | Workflow čeká na push, na GitHubu ještě neběželo |
-| 5 | Web funkčně kompletní | Nový web umí všechno, co starý, a TODO pro web je hotové | Z větší části čeká na push, o zbytku rozhodne uživatel |
+| 1 | Úklid stavu | Web má všechno své v gitu, letní práce je commitnutá, `OVERVIEW.md` a tahle roadmapa sedí | Web je hotový ve větvi. Zbývají podklady k designu, `temp/`, `tmp/` a guideline |
+| 2 | Web na aktuálním core | `valasske_nebe_ng` běží na aktuálním core a pluginech, má `scripts/verify` a `CLAUDE.md` a je připravený pro swarm | Hotovo ve větvi, běží na core 0.3.0. Chybí příprava pro swarm |
+| 3 | Blockery z revize | Opravené chyby viditelné na webu a dokumentace veřejného API | Chyby na webu jsou opravené. Zbývá dokumentace a hranice |
+| 4 | Nasazovací pipeline | Nový web se sám buildí v GitHub Actions a běží na zkušební adrese | Zkušební web běží, nahraný ručně. Workflow na GitHubu ještě neběželo |
+| 5 | Web funkčně kompletní | Nový web umí všechno, co starý, a TODO pro web je hotové | Z větší části hotovo ve větvi, zbytek je v bodech níže |
 | 6 | Spuštění | Na valasskenebe.cz běží nový web | TODO, postup je připravený |
 | 7 | Framework pro další weby | Nový web jde založit přes `krizky init` podle návodu, bez kopírování z Valašského nebe | Rozpracováno |
 
@@ -71,18 +69,18 @@ Značky u bodů: `[x]` je v `main`, `[~]` je hotové v lokální větvi a čeká
 - [ ] `work/OVERVIEW.md`: zavřít zastaralé řádky („Review konzistence“ IN PROGRESS, fáze 5 Photos, fáze 6).
 - [ ] `TODO.md`: platné položky jsou přenesené sem, soubor zrušit nebo nechat jen jako archiv.
 
-### 2. Web na core 0.2
+### 2. Web na aktuálním core
 
-- [~] Web běží na core 0.2.0 a aktuálních pluginech, šablony a config odpovídají změnám v pluginech.
+- [~] Web běží na core 0.3.0 a pluginech z `main` na GitHubu (`uv.lock`), šablony a config odpovídají změnám v pluginech.
 - [~] `scripts/verify`: testy, sestavení webu z commitnutých dat a kontrola odkazů.
-- [ ] `CLAUDE.md` webu. Návrh existuje, čeká na souhlas uživatele.
+- [~] `CLAUDE.md` webu (42a4078), schválil uživatel.
 - [ ] Příprava pro swarm: `.claude/settings.json` a ruleset na `main`.
 
 ### 3. Blockery z revize (`reports/2026-11-14-2156/`)
 
 - [~] Swarm „web“: `og:site_name` s vykresleným titulkem (share), `optimizer` místo `optimalizator` (web, core).
 - [ ] Swarm „docs“: `docs/plugins.md` (chybí `inject_*`, obrácené pořadí hooků, neexistující `JsonExportPlugin`), README core a filters (`paginate_by`).
-- [ ] `CLAUDE.md` core uvádí neexistující sloupec `record.row_number`. Opravu musí povolit uživatel.
+- [~] `CLAUDE.md` core uváděl neexistující sloupec `record.row_number`. Opravené ve větvi `docs/claude-md-fotky` (bf0a907), schválil uživatel.
 - [ ] Swarm „hranice“: dostat z frameworku data a vzhled Valašského nebe (stav 2026-11-15):
   - krizky-map: výchozí střed `[49.4, 17.95]` a zoom 9 (`plugin.py:206`, `map.js:110`). Barva markeru `#850000`, která je `--brand` webu (`plugin.py:175`, `map.js:267`, `map.css:105`, `:137`).
   - krizky-map `map.css`: používá tokeny webu (`--ink`, `--muted`, `--hairline`, `--surface`, `--surface-2`, `--radius`, `--s3`–`--s5`, `--mono`). Jako fallbacky má přesně barvy palety Valašského nebe.
@@ -100,7 +98,7 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 - HTML commitne do `docs/`.
 
 - [~] Workflow `web.yml` ve webu: čerstvá data, testy, sestavení a nahrání. Výchozí stav nic nenahrává. Postup je v `NASAZENI.md` webu.
-- [~] Zkušební sestavení pro jinou adresu, bez indexování (`scripts/build_zkusebni.py`).
+- [~] Zkušební sestavení pro jinou adresu, bez indexování (`scripts/build_zkusebni.py`). Nahrané na https://nova.valasskenebe.cz (1. 1. 2027, verze webu 7259dc6).
 - [ ] První běh workflow na GitHubu.
 - [ ] **Rozhodnout:** orchestraci (stáhnout, poznat změny, zpracovat fotky, build) dělá jeden příkaz `krizky build` v core, nebo ji každý web skládá v YAML workflow sám. Web ji zatím skládá ve workflow. Viz PLAN.md, část o kompletním buildu.
 
@@ -122,14 +120,14 @@ Starý web (`../valasske_nebe/.github/workflows/update.yml`):
 
 - [ ] Uživatel rozhodne, kde ostrý web poběží. Srovnání možností je v `NASAZENI.md` webu.
 - [ ] Doplnit na R2 chybějící varianty fotek `_big`. Soubory se kopírují, nepřejmenovávají, starý web používá jména bez `_big`. Do té doby je web nahrazuje sám.
-- [ ] Zkouška na skutečném telefonu a tabletu, v Safari a Firefoxu.
+- [ ] Zkouška zkušebního webu na skutečném telefonu a tabletu, v Safari a Firefoxu.
 - [ ] Přepnout doménu na nový web a starý workflow vypnout.
 
 ### 7. Framework pro další weby
 
-- [~] Revize obecnosti na cizích datech: [reports/2026-12-31-obecnost](reports/2026-12-31-obecnost/revize-obecnosti.md). Tiché chyby v core a adresy v adresářích u mapy a filtrů jsou opravené, zbytek je v zásobníku.
-- [~] `krizky init` vytvoří malý hotový web, který projde `validate` i `build site`. Test této cesty je v `tests/test_scaffold.py`.
-- [~] Průvodce pro neprogramátory (`docs/pruvodce/`): kapitoly od „Začínáme“ po potíže, slovníček a ukázka na Valašském nebi.
+- [x] Revize obecnosti na cizích datech: [reports/2026-12-31-obecnost](reports/2026-12-31-obecnost/revize-obecnosti.md). Tiché chyby v core a adresy v adresářích u mapy a filtrů jsou opravené, zbytek je v zásobníku.
+- [x] `krizky init` vytvoří malý hotový web, který projde `validate` i `build site`. Test této cesty je v `tests/test_scaffold.py`.
+- [x] Průvodce pro neprogramátory (`docs/pruvodce/`): kapitoly od „Začínáme“ po potíže, slovníček a ukázka na Valašském nebi.
 - [ ] Průvodce: návod na automatické sestavení a nasazení přes workflow.
 - [ ] Návrh pluginu s hotovými šablonami, kterému stačí data a konfigurace. Nejdřív jen návrh, rozhodne uživatel.
 - [ ] Zásobník níže a nová revize konzistence.
@@ -150,6 +148,14 @@ Nálezy recommended a nice-to-have (`reports/2026-11-14-2156/summary.md`), návr
 - krizky-photos: poškozený JSON v `sources/photos` skončí tracebackem místo rady spustit `krizky fetch photos`. Na R2 se přitom nic nezmění.
 - krizky-photos: pojistka hlídá mazání fotek, ne přepis. Jiná složka na Drive se stejnými čísly fotky přepíše bez zastavení.
 - krizky-photos: postupný úbytek projde, když mezi dvěma běhy nezmizí víc fotek, než dovolí hranice (nejvýš 20).
+- krizky-photos: `krizky build photos --dry-run` bez proměnné `CF_BUCKET_NAME` vypíše u každé fotky `CHYBA`, i když se k R2 vůbec nepřipojuje. `_process_photo` čte název bucketu dřív, než zjistí, že jde o zkoušku.
+
+### Nápady uživatele z 1. 1. 2027
+
+- **Autor a datum jednotlivé fotky.** Fotky u záznamu většinou pořídil jeden člověk, výjimky by šly zapsat do zvláštního listu: soubor fotky, autor, datum. Převod by měl ohlásit soubor, který neexistuje. Rozhodnout, jestli to patří do krizky-photos, nebo si to řeší každý web sám. List by se odkazoval na číslo řádku v názvu fotky, souvisí proto s R6.
+- **Přehled zdrojů dat.** Jedna stránka dokumentace o všem, z čeho krizky umí číst: hlavní tabulka, pomocné tabulky a listy, Google Dokumenty, fotky na Google Disku, místní CSV. U každého k čemu je, kdy ho použít, kdo ho upravuje, jestli je povinný a příklad. Dnes je to rozdělené mezi `docs/sources.md` a několik stránek průvodce.
+- **Dokumentace pro netechnické čtenáře.** Píšeme hlavně pro lidi z muzeí a spolků, technické detaily patří až k popisu konfigurace. Průvodce takhle psaný je. Zbývá posunout ukázku Valašské nebe v seznamu kapitol dopředu a dát průvodce přečíst někomu z cílové skupiny.
+- **Pokročilejší práce s Google Tabulkami.** Doplnit do průvodce: výběr z hodnot ve zvláštním listu, výběr jedné nebo více hodnot, ukotvená hlavička, barevné zvýraznění řádků podmíněným formátováním.
 
 ### Z revize obecnosti: rozhodne uživatel
 
