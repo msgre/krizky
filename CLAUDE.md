@@ -69,7 +69,7 @@ Kontext dostupný ve všech Jinja2 šablonách:
 | `page_urls.*` | URL stránek dle jména z configu: `page_urls.vsechna_mista` → `"/vsechna-mista.html"` |
 | `page_name` | klíč aktuální stránky z config `pages` (např. `"vsechna_mista"`) |
 | `query(name, **params)` | funkce; spustí pojmenovanou SQL query ze sekce `queries:` a vrátí `list[dict]`; výsledky jsou cachované per (name, params) |
-| `photos(row_number)` | funkce; vrátí `{primary, additional, all, count, has_photos}` — photo dict pro `<picture>` makro; dostupné jen pokud je v configu sekce `sources.photos` |
+| `photos(klic)` | funkce; vrátí `{primary, additional, all, count, has_photos}` — photo dict pro `<picture>` makro; dostupné jen pokud je v configu sekce `sources.photos` |
 | `filtered` | záznamy aktuální stránky |
 | `record` | aktuální záznam (pouze detail stránky) |
 | `category` | hodnota aktuální kategorie jako string (pouze category stránky) |
@@ -78,10 +78,12 @@ Kontext dostupný ve všech Jinja2 šablonách:
 
 Dostupné jen pokud je v configu sekce `sources.photos`. Metadata se načítají z `sources/photos/cf_metadata.json` a `sources/photos/focal_points.json`.
 
-### `photos(row_number)` → photo container
+### `photos(klic)` → photo container
+
+`klic` je sloupec s číslem fotky, jméno si určuje web (v ukázce `cislo`, ve Valašském nebi `id_radku`).
 
 ```jinja2
-{% set imgs = photos(record.row_number) %}
+{% set imgs = photos(record.cislo) %}
 {{ imgs.has_photos }}    {# bool #}
 {{ imgs.count }}         {# celkový počet fotek pro tento záznam #}
 {{ imgs.primary }}       {# photo dict nebo None #}
@@ -126,7 +128,7 @@ sources:
 **Šablona**:
 ```jinja2
 {% from "_picture.html" import picture %}
-{% set imgs = photos(record.row_number) %}
+{% set imgs = photos(record.cislo) %}
 
 {# karta — context řeší vše #}
 {% if imgs.has_photos %}
@@ -146,7 +148,7 @@ Parametry makra:
 
 | Parametr | Výchozí | Popis |
 |---|---|---|
-| `photo` | — | photo dict z `photos(row_number)` |
+| `photo` | — | photo dict z `photos(klic)` |
 | `context` | `none` | jméno kontextu z `sources.photos.contexts` |
 | `alt` | `""` | alt text pro `<img>` |
 | `lazy` | `none` | přebije `lazy` z kontextu; `false` → `fetchpriority="high"` |
